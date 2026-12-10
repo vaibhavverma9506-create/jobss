@@ -19,20 +19,19 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 ## Project Structure
 
 ```text
-├── api/
-│   └── index.js                # Vercel Serverless entry exporting Express app
 ├── client/                     # React + Vite + Tailwind CSS frontend
 │   ├── src/
 │   │   ├── components/         # Layout, Modal, StatusBadge, Skeletons
 │   │   ├── context/            # AuthContext, ThemeContext, ToastContext
-│   │   ├── lib/api.js          # Fetch & PDF preview client
+│   │   ├── lib/api.js          # Fetch & PDF preview client (uses VITE_API_BASE_URL)
 │   │   └── pages/              # Overview, Jobs, PendingApproval, Sent, Replies, Interviews, Resumes, Settings, Login
+│   ├── .env                    # Client environment variables
+│   ├── .env.example
 │   ├── package.json
+│   ├── vercel.json
 │   └── vite.config.js
-├── docs/
-│   └── API.md                  # Full REST API specification
-├── server/
-│   ├── config/                 # env.js, db.js (cached serverless MongoDB connection)
+├── server/                     # Express.js backend & Vercel serverless entry
+│   ├── config/                 # env.js (loads server/.env), db.js
 │   ├── middleware/             # JWT auth, CSRF check, cron secret, rate limit, error handler
 │   ├── models/                 # All 14 Mongoose schemas
 │   ├── routes/                 # Modular Express routers
@@ -40,11 +39,17 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 │   ├── services/               # geminiService, gmailService, jobSearchService, emailWorkflowService, cronSearchService, resumeStorageService, providers/
 │   ├── tests/                  # Automated test suite (node:test + supertest)
 │   ├── utils/                  # AES-256-GCM crypto, HTML/prompt sanitization, IST timezone, logger
+│   ├── .env                    # Server environment variables
+│   ├── .env.example
+│   ├── API.md                  # Full REST API specification
 │   ├── app.js
-│   └── index.js
-├── .env.example
-├── package.json
-└── vercel.json
+│   ├── index.js                # Local server + Vercel default export
+│   ├── package.json
+│   └── vercel.json
+├── .gitignore
+├── package.json                # Root script delegation (no root node_modules)
+├── README.md
+└── vercel.json                 # Monorepo Vercel config (server/index.js + client/dist)
 ```
 
 ---
@@ -53,29 +58,23 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 
 1. **Install dependencies:**
    ```bash
-   npm install
+   npm --prefix server install
    npm --prefix client install
    ```
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and fill in your secrets:
-   ```bash
-   cp .env.example .env
-   ```
-   Generate strong secrets for `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, and `CRON_SECRET`:
-   ```bash
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-   ```
+2. **Configure separate environment files:**
+   - Server: copy `server/.env.example` to `server/.env` and set `MONGO_URI`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, `GEMINI_API_KEY`, and Google OAuth credentials.
+   - Client: copy `client/.env.example` to `client/.env` (`VITE_API_BASE_URL=/api` locally, or your deployed backend URL if hosted separately).
 
 3. **Seed initial admin account, profile, and settings:**
-   Ensure `MONGO_URI`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` are set in `.env`, then run:
    ```bash
    npm run seed
    ```
 
-4. **Start backend & frontend concurrently:**
+4. **Start backend & frontend (in two terminals):**
    ```bash
-   npm run dev
+   npm run dev:server
+   npm run dev:client
    ```
    - Frontend: `http://localhost:5173`
    - Backend API: `http://localhost:3000/api/health`

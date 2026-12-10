@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+server/node_modules/
 client/node_modules/
 
 # Build outputs
@@ -11,6 +12,10 @@ build/
 .env
 .env.local
 .env.*.local
+server/.env
+server/.env.local
+client/.env
+client/.env.local
 *.pem
 *.key
 
