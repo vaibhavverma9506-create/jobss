@@ -8,6 +8,7 @@
       "memory": 1024
     }
   },
+  "crons": [{ "path": "/api/cron/search", "schedule": "30 3 * * *" }],
   "rewrites": [
     {
       "source": "/api/(.*)",

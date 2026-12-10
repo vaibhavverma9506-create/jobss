@@ -1,3 +1,4 @@
+import { findHiringContact } from './hiringContactService.js';
 import crypto from 'node:crypto';
 import {
   AgentSettings,
@@ -117,8 +118,7 @@ export async function runScheduledSearchCycle({
 
     // Stage 2: Pick newly discovered or previously un-analyzed jobs (supports checkpoint resume)
     const pendingJobs = await Job.find({
-      status: { $in: ['NEW', 'ANALYZED'] },
-      $or: [{ matchScore: null }, { status: 'NEW' }, { status: 'ANALYZED' }]
+      $or: [{ status: 'NEW' }, { status: 'ANALYZED', matchScore: { $gte: settings.minMatchScore ?? 75 } }]
     })
       .sort({ discoveredAt: -1 })
       .limit(maxJobsToAnalyze);
@@ -138,12 +138,32 @@ export async function runScheduledSearchCycle({
       }
 
       try {
+        if (job.applicationDeadline && new Date(job.applicationDeadline) < new Date()) {
+          job.status = 'EXPIRED';
+          await job.save();
+          continue;
+        }
         if (job.matchScore === null || job.matchScore === undefined) {
           await analyzeJobWithAI({ job, profile, settings, gemini });
           jobsAnalyzed++;
         }
 
         if ((job.matchScore ?? 0) >= (settings.minMatchScore ?? 75)) {
+          let contact;
+          try {
+            contact = await findHiringContact(job, settings, gemini);
+          } catch (err) {
+            errors.push(`Hiring contact lookup for ${job.title}: ${err.message}`);
+            // Leave the job eligible for retry after transient search failures.
+            continue;
+          }
+          if (contact) {
+            job.publishedEmail = contact.email;
+            job.hiringContactSource = contact.sourceUrl;
+            await job.save();
+          } else if (job.publishedEmail) {
+            logs.push(`No supporting hiring source for ${job.title}. Review recipient manually.`);
+          }
           const draftRes = await createEmailDraftForJob({
             job,
             profile,
@@ -156,7 +176,7 @@ export async function runScheduledSearchCycle({
               manualRequiredCount++;
             } else {
               draftsGenerated++;
-              if (autoSendActive && adminUser?._id) {
+              if (contact && autoSendActive && adminUser?._id) {
                 try {
                   await approveAndSendDraft({
                     draftId: draftRes.draft._id,

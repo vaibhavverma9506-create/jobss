@@ -4,6 +4,7 @@
   "description": "Personal AI-Powered Job Search and Email Application Agent (client + server)",
   "private": true,
   "scripts": {
+    "agent": "npm --prefix server run agent",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
     "start": "npm --prefix server run start",

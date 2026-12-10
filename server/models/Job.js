@@ -19,6 +19,7 @@ const jobSchema = new mongoose.Schema(
     postedAt: { type: Date, default: null },
     applicationDeadline: { type: Date, default: null },
     applyUrl: { type: String, required: true, trim: true },
+    hiringContactSource: { type: String, default: '' },
     publishedEmail: { type: String, default: '', trim: true, lowercase: true },
     recruiterName: { type: String, default: 'unknown', trim: true },
     sourceUrl: { type: String, default: 'unknown', trim: true },

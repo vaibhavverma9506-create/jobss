@@ -14,6 +14,10 @@ async function startLocalServer() {
   if (env.mongoUri) {
     await connectDB();
     await ensureBootstrapData();
+    if (process.argv.includes('--schedule')) {
+      const { startScheduler } = await import('./services/localScheduler.js');
+      startScheduler();
+    }
     console.log('[MongoDB] Connected and bootstrapped');
   } else {
     console.warn('[MongoDB] MONGO_URI not set. API routes needing DB will fail until configured.');

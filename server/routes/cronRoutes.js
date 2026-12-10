@@ -9,15 +9,13 @@ import { isAutoSendEnabled } from '../services/emailWorkflowService.js';
 
 const router = express.Router();
 
-/**
- * External scheduler endpoint (Cron-job.org every 30 minutes).
- * Protected by CRON_SECRET. Auto-sends only if explicitly enabled in env/settings.
- */
-router.post('/cron/search', cronRateLimiter, requireCronSecret, async (req, res, next) => {
+// Vercel sends GET with a bearer secret. External schedulers can still POST.
+async function search(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const services = req.app.locals.services || {};
     const result = await runScheduledSearchCycle({
-      triggerSource: 'cron-job.org',
+      triggerSource: req.method === 'GET' ? 'vercel' : 'cron-job.org',
       providerOverrides: services.providerOverrides || null,
       gemini: services.gemini,
       mailSenderOverride: services.mailSenderOverride || null,
@@ -31,12 +29,16 @@ router.post('/cron/search', cronRateLimiter, requireCronSecret, async (req, res,
       emailsSent,
       note: emailsSent
         ? `Auto-sent ${emailsSent} eligible email(s).`
-        : 'Scheduled execution saved PENDING_APPROVAL drafts without sending.'
+        : 'No applications sent. Check execution status, logs and errors.'
     });
   } catch (err) {
     next(err);
   }
-});
+}
+
+router.head('/cron/search', (_req, res) => res.sendStatus(405));
+router.get('/cron/search', cronRateLimiter, requireCronSecret, search);
+router.post('/cron/search', cronRateLimiter, requireCronSecret, search);
 
 router.get('/cron/logs', requireAuth, async (_req, res, next) => {
   try {

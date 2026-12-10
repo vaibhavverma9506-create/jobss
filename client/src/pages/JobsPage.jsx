@@ -380,6 +380,11 @@ export function JobsPage() {
               <div>
                 <p className="text-xs text-slate-400">Published Email</p>
                 <p className="font-medium">{selectedJob.publishedEmail || 'Not published'}</p>
+                {selectedJob.hiringContactSource && (
+                  <a className="underline" href={selectedJob.hiringContactSource} target="_blank" rel="noopener noreferrer">
+                    View hiring contact source
+                  </a>
+                )}
               </div>
               <div>
                 <p className="text-xs text-slate-400">Match Score</p>

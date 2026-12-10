@@ -5,6 +5,7 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
+    "agent": "node index.js --schedule",
     "dev": "node --watch index.js",
     "start": "node index.js",
     "setup-admin": "node scripts/setupAdmin.js",

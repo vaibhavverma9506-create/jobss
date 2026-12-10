@@ -4,7 +4,7 @@ const cronExecutionSchema = new mongoose.Schema(
   {
     triggerSource: {
       type: String,
-      enum: ['cron-job.org', 'manual'],
+      enum: ['cron-job.org', 'manual', 'vercel', 'local'],
       default: 'cron-job.org'
     },
     status: {
