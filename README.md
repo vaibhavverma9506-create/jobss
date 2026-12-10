@@ -35,7 +35,6 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 │   ├── middleware/             # JWT auth, CSRF check, cron secret, rate limit, error handler
 │   ├── models/                 # All 14 Mongoose schemas
 │   ├── routes/                 # Modular Express routers
-│   ├── scripts/seed.js         # Bootstrap admin user, profile & default settings
 │   ├── services/               # geminiService, gmailService, jobSearchService, emailWorkflowService, cronSearchService, resumeStorageService, providers/
 │   ├── tests/                  # Automated test suite (node:test + supertest)
 │   ├── utils/                  # AES-256-GCM crypto, HTML/prompt sanitization, IST timezone, logger
@@ -66,12 +65,8 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
    - Server: copy `server/.env.example` to `server/.env` and set `MONGO_URI`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, `GEMINI_API_KEY`, and Google OAuth credentials.
    - Client: copy `client/.env.example` to `client/.env` (`VITE_API_BASE_URL=/api` locally, or your deployed backend URL if hosted separately).
 
-3. **Seed initial admin account, profile, and settings:**
-   ```bash
-   npm run seed
-   ```
-
-4. **Start backend & frontend (in two terminals):**
+3. **Start backend & frontend (in two terminals):**
+   *(Admin user from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, Vaibhav's profile, and default settings are initialized automatically on first server start.)*
    ```bash
    npm run dev:server
    npm run dev:client
@@ -130,9 +125,9 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 ### 6. Vercel Deployment
 1. Push this repository to a **private** GitHub repository (never commit `.env`).
 2. Import the repository into Vercel.
-3. Vercel automatically reads `vercel.json` (`vercel-build` builds `client/dist`, and `/api/*` routes to `api/index.js`).
-4. Add all environment variables from `.env.example` in Vercel Project Settings -> Environment Variables (set `NODE_ENV=production`, `FRONTEND_URL`, `BACKEND_URL`, and `GOOGLE_REDIRECT_URI` to your `https://...vercel.app` URL).
-5. Run `npm run seed` once from your terminal against your production `MONGO_URI` (or set `ADMIN_PASSWORD` temporarily in Vercel during first boot so `ensureBootstrapData` creates your admin login, then remove `ADMIN_PASSWORD` after seeding).
+3. Vercel automatically reads `vercel.json` (`vercel-build` builds `client/dist`, and `/api/*` routes to `server/index.js`).
+4. Add all environment variables from `server/.env.example` (and `client/.env.example` if deploying separately) in Vercel Project Settings -> Environment Variables (set `NODE_ENV=production`, `FRONTEND_URL`, `BACKEND_URL`, and `GOOGLE_REDIRECT_URI` to your `https://...vercel.app` URL).
+5. Set `ADMIN_PASSWORD` temporarily in Vercel during first boot so `ensureBootstrapData` creates your admin login automatically, then remove `ADMIN_PASSWORD` from Vercel env vars afterwards.
 
 ---
 
