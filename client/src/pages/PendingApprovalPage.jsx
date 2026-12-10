@@ -13,7 +13,9 @@ import {
   CheckSquare,
   Square,
   RefreshCw,
-  ShieldAlert
+  ShieldAlert,
+  Users,
+  Loader2
 } from 'lucide-react';
 import { apiRequest, fetchResumeBlobUrl } from '../lib/api.js';
 import { useToast } from '../context/ToastContext.jsx';
@@ -34,6 +36,10 @@ export function PendingApprovalPage() {
   const [confirmBulkModal, setConfirmBulkModal] = useState(false);
   const [resumePdfModal, setResumePdfModal] = useState({ open: false, url: '', title: '' });
   const [busyId, setBusyId] = useState('');
+  const [contactsSummary, setContactsSummary] = useState(null);
+  const [batchSize, setBatchSize] = useState(5);
+  const [outreachRole, setOutreachRole] = useState('Software Engineer / Full Stack Developer Intern');
+  const [generatingContacts, setGeneratingContacts] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -42,12 +48,14 @@ export function PendingApprovalPage() {
         tab === 'FAILED'
           ? '/emails/failed'
           : `/emails/pending?status=${encodeURIComponent(tab)}`;
-      const [draftRes, resumeRes] = await Promise.all([
+      const [draftRes, resumeRes, contactRes] = await Promise.all([
         apiRequest(endpoint),
-        apiRequest('/resumes')
+        apiRequest('/resumes'),
+        apiRequest('/emails/contacts-summary').catch(() => null)
       ]);
       setDrafts(draftRes.items || []);
       setResumes(resumeRes.items || []);
+      if (contactRes) setContactsSummary(contactRes);
       setSelectedIds(new Set());
     } catch (err) {
       showToast(err.message || 'Failed to load email drafts', 'error');
@@ -141,8 +149,8 @@ export function PendingApprovalPage() {
   const handleApproveAndSend = async (draftId) => {
     setBusyId(draftId);
     try {
-      await apiRequest(`/emails/${draftId}/approve`, { method: 'POST', body: {} });
-      showToast('Email approved and sent via Gmail!', 'success');
+      const res = await apiRequest(`/emails/${draftId}/approve`, { method: 'POST', body: {} });
+      showToast(res.message || 'Email approved and sent!', 'success');
       setConfirmApproveDraft(null);
       loadData();
     } catch (err) {
@@ -150,6 +158,25 @@ export function PendingApprovalPage() {
       loadData();
     } finally {
       setBusyId('');
+    }
+  };
+
+  const handleGenerateFromContacts = async () => {
+    setGeneratingContacts(true);
+    try {
+      const res = await apiRequest('/emails/generate-from-contacts', {
+        method: 'POST',
+        body: { batchSize: Number(batchSize), roleTitle: outreachRole }
+      });
+      showToast(
+        `Generated ${res.created || 0} drafts one-by-one (${res.remainingCount || 0} remaining in emails.json).`,
+        res.errors?.length ? 'info' : 'success'
+      );
+      loadData();
+    } catch (err) {
+      showToast(err.message || 'Failed generating drafts from emails.json', 'error');
+    } finally {
+      setGeneratingContacts(false);
     }
   };
 
@@ -231,6 +258,68 @@ export function PendingApprovalPage() {
           </button>
         )}
       </div>
+
+      {/* Company Outreach Generator from server/config/emails.json */}
+      {tab === 'PENDING_APPROVAL' && contactsSummary && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Users className="w-4 h-4 text-brand-600" />
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Company Outreach Queue (emails.json)
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">
+                {contactsSummary.remainingCount} remaining / {contactsSummary.validCount} valid
+              </span>
+              {contactsSummary.smtpConfigured && !contactsSummary.gmailConnected && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  Nodemailer SMTP Ready
+                </span>
+              )}
+              {contactsSummary.gmailConnected && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                  Gmail Connected
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Generates personalized drafts one-by-one using Gemini per company domain and saves them here for your approval.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={outreachRole}
+              onChange={(e) => setOutreachRole(e.target.value)}
+              placeholder="Target Role"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs w-56"
+            />
+            <select
+              value={batchSize}
+              onChange={(e) => setBatchSize(Number(e.target.value))}
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs"
+            >
+              <option value={1}>1 email</option>
+              <option value={5}>5 emails</option>
+              <option value={10}>10 emails</option>
+              <option value={20}>20 emails</option>
+            </select>
+            <button
+              onClick={handleGenerateFromContacts}
+              disabled={generatingContacts || contactsSummary.remainingCount === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-medium"
+            >
+              {generatingContacts ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>{generatingContacts ? 'Generating...' : 'Generate One-by-One'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -556,7 +645,13 @@ export function PendingApprovalPage() {
         {confirmApproveDraft && (
           <div className="space-y-4 text-sm">
             <p className="text-slate-600 dark:text-slate-300">
-              You are about to send this application email immediately via your connected Gmail account:
+              You are about to send this application email immediately via{' '}
+              <span className="font-semibold">
+                {contactsSummary?.smtpConfigured && !contactsSummary?.gmailConnected
+                  ? 'Nodemailer SMTP'
+                  : 'your connected Gmail account'}
+              </span>
+              :
             </p>
             <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-4 border border-slate-200 dark:border-slate-800 space-y-1.5">
               <p>

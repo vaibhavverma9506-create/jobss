@@ -26,6 +26,9 @@ export function JobsPage() {
   });
   const [selectedJob, setSelectedJob] = useState(null);
   const [generatingId, setGeneratingId] = useState('');
+  const [aiQuery, setAiQuery] = useState('');
+  const [aiLocation, setAiLocation] = useState('');
+  const [aiSearching, setAiSearching] = useState(false);
 
   const loadJobs = useCallback(
     async (page = 1) => {
@@ -87,6 +90,29 @@ export function JobsPage() {
     }
   };
 
+  const handleGeminiSearch = async (e) => {
+    e.preventDefault();
+    setAiSearching(true);
+    try {
+      const res = await apiRequest('/jobs/gemini-search', {
+        method: 'POST',
+        body: { query: aiQuery.trim(), location: aiLocation.trim(), maxJobs: 12 }
+      });
+      const note = res.groundingStatus?.quotaLimited
+        ? ' (Google Search grounding 429 on free tier; ranked live boards via Gemini AI)'
+        : '';
+      showToast(
+        `Gemini AI search found ${res.jobsNew || 0} new jobs (${res.jobsDuplicate || 0} duplicates)${note}.`,
+        'success'
+      );
+      loadJobs(1);
+    } catch (err) {
+      showToast(err.message || 'Gemini AI job search failed', 'error');
+    } finally {
+      setAiSearching(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -97,6 +123,43 @@ export function JobsPage() {
           </p>
         </div>
       </div>
+
+      {/* Gemini AI Live Job Search */}
+      <form
+        onSubmit={handleGeminiSearch}
+        className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/20 p-4 flex flex-col md:flex-row md:items-center gap-3"
+      >
+        <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 shrink-0">
+          <Sparkles className="w-4 h-4" />
+          <span>Gemini AI Job Search</span>
+        </div>
+        <input
+          type="text"
+          value={aiQuery}
+          onChange={(e) => setAiQuery(e.target.value)}
+          placeholder="Role or tech (e.g. React Node Full Stack Intern)"
+          className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+        />
+        <input
+          type="text"
+          value={aiLocation}
+          onChange={(e) => setAiLocation(e.target.value)}
+          placeholder="Location (e.g. India, Remote, Noida)"
+          className="w-full md:w-56 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={aiSearching}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-medium shrink-0"
+        >
+          {aiSearching ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Sparkles className="w-4 h-4" />
+          )}
+          <span>{aiSearching ? 'Searching & Ranking...' : 'Search with Gemini AI'}</span>
+        </button>
+      </form>
 
       {/* Filters */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

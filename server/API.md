@@ -15,6 +15,7 @@ State-changing cookie requests also enforce Origin/Referer CSRF verification.
 ## Jobs
 - `GET /api/jobs` — Paginated job list supporting `search`, `location`, `workMode`, `source`, `status`, `minScore`, `sortBy`, `sortOrder`, `page`, `limit`.
 - `POST /api/jobs/search` — Manually triggers one bounded search + AI matching + draft creation cycle. Never sends emails.
+- `POST /api/jobs/gemini-search` — Searches live job boards + Gemini Google Search grounding (when quota permits) and ranks real jobs using Gemini AI (`{ query, location, maxJobs }`). Never invents jobs or sends emails.
 - `GET /api/jobs/:id` — Returns full details of a single discovered job.
 - `POST /api/jobs/:id/analyze` — Runs Gemini match analysis on a single job.
 - `POST /api/jobs/:id/generate-email` — Analyzes (if needed) and creates a `PENDING_APPROVAL` draft (or `MANUAL_APPLICATION_REQUIRED` if no verified email exists on the posting).
@@ -22,6 +23,8 @@ State-changing cookie requests also enforce Origin/Referer CSRF verification.
 
 ## Emails & Manual Approval Workflow
 - `GET /api/emails/pending` — Lists drafts pending review (`?status=PENDING_APPROVAL` or `MANUAL_APPLICATION_REQUIRED`).
+- `GET /api/emails/contacts-summary` — Returns remaining/drafted counts from `server/config/emails.json` and whether Nodemailer SMTP / Gmail OAuth is active.
+- `POST /api/emails/generate-from-contacts` — Generates `PENDING_APPROVAL` drafts one-by-one via Gemini for companies in `server/config/emails.json` (`{ batchSize, roleTitle }`). Never auto-sends.
 - `GET /api/emails/sent` — Paginated sent email history with provider message IDs, thread IDs, and IST timestamps.
 - `GET /api/emails/failed` — Lists `FAILED`, `DELIVERY_UNKNOWN`, and `REJECTED` drafts.
 - `PATCH /api/emails/:id` — Edit `recipientEmail`, `recipientName`, `subject`, `body`, or `resumeId`. Automatically resets approval so edited content must be explicitly approved.

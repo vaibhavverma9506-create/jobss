@@ -90,6 +90,16 @@ function makeMockGemini() {
         suggestedReplyBody:
           'Dear Priya,\n\nThank you for the interview invitation. I confirm my availability for December 15 at 11:00 AM IST.\n\nBest regards,\nVaibhav Verma'
       };
+    },
+    async rankRealJobsForCandidate({ candidates }) {
+      return candidates.map((_, index) => ({
+        index,
+        matchScore: index === 0 ? 92 : 81,
+        matchingSkills: ['React.js', 'Node.js'],
+        missingSkills: [],
+        recommendedResume: 'Full Stack Developer',
+        reason: 'Strong stack match for Vaibhav Verma.'
+      }));
     }
   };
 }
@@ -538,4 +548,65 @@ test('Passwordless Google Authenticator TOTP, anti-replay, recovery codes, and l
   }
   const locked = await request(app).post('/api/auth/login').send({ code: plainCodes[1] });
   assert.equal(locked.status, 429);
+});
+
+test('Company-by-company Gemini draft generation from emails.json saves PENDING_APPROVAL without sending', async () => {
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const tmpFile = path.join(os.tmpdir(), `careerpilot-contacts-${Date.now()}.json`);
+  await fs.writeFile(
+    tmpFile,
+    JSON.stringify([
+      'hr@acmetech.in',
+      'tanmay@zinglebytes.com',
+      'mitesh@polycruz.io',
+      'invalid-email.comi'
+    ])
+  );
+
+  try {
+    const { app, services, sentCalls } = await setupContext();
+    services.contactDelayMs = 0;
+    services.contactsFilePath = tmpFile;
+    const { agent } = await loginAgent(app);
+
+    const summaryBefore = await agent.get('/api/emails/contacts-summary');
+    assert.equal(summaryBefore.status, 200);
+    assert.equal(summaryBefore.body.validCount, 3);
+    assert.equal(summaryBefore.body.invalidCount, 1);
+    assert.equal(summaryBefore.body.remainingCount, 3);
+
+    const genRes = await agent
+      .post('/api/emails/generate-from-contacts')
+      .send({ batchSize: 2, roleTitle: 'Full Stack Developer Intern' });
+    assert.equal(genRes.status, 201);
+    assert.equal(genRes.body.created, 2);
+    assert.equal(sentCalls.length, 0);
+
+    const pendingRes = await agent.get('/api/emails/pending?status=PENDING_APPROVAL');
+    assert.equal(pendingRes.status, 200);
+    assert.equal(pendingRes.body.items.length, 2);
+    assert.equal(pendingRes.body.items[0].status, 'PENDING_APPROVAL');
+
+    const summaryAfter = await agent.get('/api/emails/contacts-summary');
+    assert.equal(summaryAfter.body.alreadyDraftedCount, 2);
+    assert.equal(summaryAfter.body.remainingCount, 1);
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+});
+
+test('Gemini AI job search filters, ranks real board jobs, and saves deduplicated matches', async () => {
+  const { app, sentCalls } = await setupContext();
+  const { agent } = await loginAgent(app);
+
+  const searchRes = await agent
+    .post('/api/jobs/gemini-search')
+    .send({ query: 'Full Stack', location: 'Noida', maxJobs: 10 });
+  assert.equal(searchRes.status, 200);
+  assert.equal(searchRes.body.geminiRankingUsed, true);
+  assert.equal(searchRes.body.jobsNew, 1);
+  assert.equal(searchRes.body.savedJobs[0].matchScore, 92);
+  assert.equal(sentCalls.length, 0);
 });

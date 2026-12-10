@@ -26,10 +26,14 @@ const SettingsUpdateSchema = z.object({
       himalayas: z.boolean().optional(),
       remotive: z.boolean().optional(),
       arbeitnow: z.boolean().optional(),
+      jobicy: z.boolean().optional(),
+      remoteok: z.boolean().optional(),
+      indiaBoards: z.boolean().optional(),
       careerPages: z.boolean().optional(),
       geminiGrounding: z.boolean().optional()
     })
     .optional(),
+  indiaOnly: z.boolean().optional(),
   careerPageUrls: z.array(z.string().url()).max(10).optional()
 });
 

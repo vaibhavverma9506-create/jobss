@@ -38,7 +38,9 @@ export const env = {
   googleRedirectUri:
     process.env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/api/gmail/callback',
 
-  smtpHost: process.env.SMTP_HOST || '',
+  smtpHost:
+    process.env.SMTP_HOST ||
+    (process.env.SMTP_USER?.toLowerCase().endsWith('@gmail.com') ? 'smtp.gmail.com' : ''),
   smtpPort: Number(process.env.SMTP_PORT) || 587,
   smtpSecure: process.env.SMTP_SECURE === 'true',
   smtpUser: process.env.SMTP_USER || '',

@@ -57,9 +57,13 @@ const agentSettingsSchema = new mongoose.Schema(
       himalayas: { type: Boolean, default: true },
       remotive: { type: Boolean, default: true },
       arbeitnow: { type: Boolean, default: true },
+      jobicy: { type: Boolean, default: true },
+      remoteok: { type: Boolean, default: true },
+      indiaBoards: { type: Boolean, default: true },
       careerPages: { type: Boolean, default: false },
       geminiGrounding: { type: Boolean, default: true }
     },
+    indiaOnly: { type: Boolean, default: true },
     careerPageUrls: {
       type: [String],
       default: []

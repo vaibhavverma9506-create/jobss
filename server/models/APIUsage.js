@@ -4,7 +4,19 @@ const apiUsageSchema = new mongoose.Schema(
   {
     provider: {
       type: String,
-      enum: ['gemini', 'jooble', 'adzuna', 'himalayas', 'remotive', 'arbeitnow', 'gmail', 'career_page'],
+      enum: [
+        'gemini',
+        'jooble',
+        'adzuna',
+        'himalayas',
+        'remotive',
+        'arbeitnow',
+        'jobicy',
+        'remoteok',
+        'india_boards',
+        'gmail',
+        'career_page'
+      ],
       required: true
     },
     dateKey: {

@@ -1,8 +1,13 @@
 import express from 'express';
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { AgentSettings, EmailDraft, Job, Profile, Resume } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { aiRateLimiter } from '../middleware/rateLimit.js';
+import {
+  generateDraftsFromContacts,
+  getContactListSummary
+} from '../services/contactListDraftService.js';
 import {
   approveAndSendDraft,
   computeDraftContentHash,
@@ -13,6 +18,25 @@ import { logActivity } from '../utils/logger.js';
 import { isValidEmail } from '../utils/sanitize.js';
 
 const router = express.Router();
+
+function isSmtpConfigured() {
+  return Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
+}
+
+function shouldUseSmtp(req) {
+  if (typeof req.body?.useSmtp === 'boolean') return req.body.useSmtp;
+  return !req.user?.gmailConnected && isSmtpConfigured();
+}
+
+const GenerateContactsSchema = z.object({
+  batchSize: z.number().int().min(1).max(25).optional().default(5),
+  roleTitle: z
+    .string()
+    .min(2)
+    .max(120)
+    .optional()
+    .default('Software Engineer / Full Stack Developer Intern')
+});
 
 const EditDraftSchema = z.object({
   recipientEmail: z.string().email().or(z.literal('')).optional(),
@@ -85,6 +109,48 @@ router.get('/failed', requireAuth, async (req, res, next) => {
   }
 });
 
+router.get('/contacts-summary', requireAuth, async (req, res, next) => {
+  try {
+    const services = req.app.locals.services || {};
+    const summary = await getContactListSummary(services.contactsFilePath);
+    return res.json({
+      totalInFile: summary.totalInFile,
+      validCount: summary.validCount,
+      invalidCount: summary.invalidCount,
+      alreadyDraftedCount: summary.alreadyDraftedCount,
+      remainingCount: summary.remainingCount,
+      smtpConfigured: isSmtpConfigured(),
+      gmailConnected: Boolean(req.user?.gmailConnected)
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/generate-from-contacts', requireAuth, aiRateLimiter, async (req, res, next) => {
+  try {
+    const { batchSize, roleTitle } = GenerateContactsSchema.parse(req.body || {});
+    const profile = await Profile.findOne({});
+    const settings = await AgentSettings.findOne({ singletonKey: 'default' });
+    const services = req.app.locals.services || {};
+
+    const result = await generateDraftsFromContacts({
+      userId: req.user._id,
+      profile,
+      settings,
+      batchSize,
+      roleTitle,
+      gemini: services.gemini || geminiService,
+      filePath: services.contactsFilePath,
+      delayMs: services.contactDelayMs ?? 350
+    });
+
+    return res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.patch('/:id', requireAuth, async (req, res, next) => {
   try {
     const payload = EditDraftSchema.parse(req.body);
@@ -147,7 +213,7 @@ router.post('/:id/approve', requireAuth, async (req, res, next) => {
   try {
     const settings = await AgentSettings.findOne({ singletonKey: 'default' });
     const services = req.app.locals.services || {};
-    const useSmtp = Boolean(req.body?.useSmtp);
+    const useSmtp = shouldUseSmtp(req);
 
     const sent = await approveAndSendDraft({
       draftId: req.params.id,
@@ -158,7 +224,7 @@ router.post('/:id/approve', requireAuth, async (req, res, next) => {
     });
 
     return res.json({
-      message: 'Email approved and sent successfully',
+      message: `Email approved and sent via ${useSmtp ? 'Nodemailer SMTP' : 'Gmail'}!`,
       draft: sent
     });
   } catch (err) {
@@ -171,7 +237,7 @@ router.post('/bulk-approve', requireAuth, async (req, res, next) => {
     const { draftIds } = BulkApproveSchema.parse(req.body);
     const settings = await AgentSettings.findOne({ singletonKey: 'default' });
     const services = req.app.locals.services || {};
-    const useSmtp = Boolean(req.body?.useSmtp);
+    const useSmtp = shouldUseSmtp(req);
 
     const results = [];
     for (const draftId of draftIds) {

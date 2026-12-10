@@ -47,6 +47,17 @@ export async function fetchGeminiGroundedJobs({
 
     return { jobs: normalized };
   } catch (err) {
-    return { jobs: [], error: err.message };
+    const msg = String(err?.message || err || '');
+    const isQuota =
+      msg.includes('429') ||
+      msg.toLowerCase().includes('resource_exhausted') ||
+      msg.toLowerCase().includes('quota');
+    return {
+      jobs: [],
+      quotaLimited: isQuota,
+      error: isQuota
+        ? 'Google Search grounding quota unavailable on current Gemini tier (429).'
+        : msg
+    };
   }
 }

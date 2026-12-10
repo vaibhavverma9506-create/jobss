@@ -9,6 +9,7 @@ import {
   buildApplicationDedupeKey,
   createEmailDraftForJob
 } from '../services/emailWorkflowService.js';
+import { searchJobsWithGeminiAI } from '../services/jobSearchService.js';
 
 const router = express.Router();
 
@@ -77,6 +78,33 @@ router.post('/search', requireAuth, aiRateLimiter, async (req, res, next) => {
       providerOverrides: services.providerOverrides || null,
       gemini: services.gemini,
       maxJobsToAnalyze: 10
+    });
+    return res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/gemini-search', requireAuth, aiRateLimiter, async (req, res, next) => {
+  try {
+    const BodySchema = z.object({
+      query: z.string().max(120).optional().default(''),
+      location: z.string().max(120).optional().default(''),
+      maxJobs: z.number().int().min(1).max(20).optional().default(12)
+    });
+    const { query, location, maxJobs } = BodySchema.parse(req.body || {});
+    const profile = await Profile.findOne({});
+    const settings = await AgentSettings.findOne({ singletonKey: 'default' });
+    const services = req.app.locals.services || {};
+
+    const result = await searchJobsWithGeminiAI({
+      settings,
+      profile,
+      query,
+      location,
+      maxJobs,
+      gemini: services.gemini,
+      providerOverrides: services.providerOverrides || null
     });
     return res.json(result);
   } catch (err) {
