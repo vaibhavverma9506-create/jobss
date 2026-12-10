@@ -1,5 +1,9 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
 /**
@@ -12,7 +16,9 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
 
-  mongoUri: process.env.MONGO_URI || '',
+  mongoUri:
+    process.env.MONGO_URI ||
+    (process.env.NODE_ENV === 'production' ? '' : 'mongodb://127.0.0.1:27017/ai-job-agent'),
 
   jwtSecret: process.env.JWT_SECRET || '',
   tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY || '',
