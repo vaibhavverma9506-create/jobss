@@ -1,22 +1,23 @@
 import express from 'express';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import { User } from '../models/index.js';
+import { Admin, User } from '../models/index.js';
 import { AUTH_COOKIE_NAME, requireAuth, signAuthToken } from '../middleware/auth.js';
 import { authRateLimiter } from '../middleware/rateLimit.js';
+import {
+  decryptSecret,
+  verifyRecoveryCode,
+  verifyTotpToken
+} from '../services/totpService.js';
 import { logActivity } from '../utils/logger.js';
 
 const router = express.Router();
 
-const LoginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6)
-});
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 15 * 60 * 1000;
 
-const ChangePasswordSchema = z.object({
-  currentPassword: z.string().min(6),
-  newPassword: z.string().min(8).max(128)
+const TotpLoginSchema = z.object({
+  code: z.string().trim().min(6).max(24)
 });
 
 function isCrossOriginProd() {
@@ -39,48 +40,116 @@ function getCookieOptions() {
   };
 }
 
+router.get('/status', async (_req, res, next) => {
+  try {
+    const admin = await Admin.findOne({ singletonKey: 'primary_admin' }).lean();
+    return res.json({
+      configured: Boolean(admin),
+      label: admin?.label || env.totpLabel,
+      issuer: env.totpIssuer,
+      lockedUntil:
+        admin?.lockUntil && new Date(admin.lockUntil) > new Date() ? admin.lockUntil : null
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/login', authRateLimiter, async (req, res, next) => {
   try {
-    const { email, password } = LoginSchema.parse(req.body);
-    const normalizedEmail = email.toLowerCase().trim();
+    const { code } = TotpLoginSchema.parse(req.body);
 
-    const user = await User.findOne({ email: normalizedEmail });
+    const admin = await Admin.findOne({ singletonKey: 'primary_admin' });
+    if (!admin) {
+      return res.status(503).json({
+        error: 'Admin authenticator is not configured yet. Run "npm run setup-admin" first.'
+      });
+    }
+
+    if (admin.lockUntil && new Date(admin.lockUntil) > new Date()) {
+      const waitMins = Math.ceil((new Date(admin.lockUntil).getTime() - Date.now()) / 60000);
+      return res.status(429).json({
+        error: `Too many failed attempts. Try again in ${waitMins} minute(s).`
+      });
+    }
+
+    const secret = decryptSecret(admin.totpSecretEncrypted);
+    const cleaned = code.replace(/\s+/g, '');
+    let authenticated = false;
+    let usedRecoveryCode = false;
+
+    if (/^\d{6}$/.test(cleaned)) {
+      const totpRes = verifyTotpToken(secret, cleaned, {
+        window: 1,
+        lastUsedStep: admin.lastUsedStep,
+        lastUsedCodeHash: admin.lastUsedCodeHash
+      });
+      if (totpRes.valid) {
+        authenticated = true;
+        admin.lastUsedStep = totpRes.step;
+        admin.lastUsedCodeHash = totpRes.codeHash;
+      }
+    } else {
+      const recRes = await verifyRecoveryCode(cleaned, admin.recoveryCodes);
+      if (recRes.valid) {
+        authenticated = true;
+        usedRecoveryCode = true;
+        admin.recoveryCodes[recRes.index].used = true;
+        admin.recoveryCodes[recRes.index].usedAt = new Date();
+      }
+    }
+
+    if (!authenticated) {
+      admin.failedAttempts = (admin.failedAttempts || 0) + 1;
+      if (admin.failedAttempts >= MAX_FAILED_ATTEMPTS) {
+        admin.lockUntil = new Date(Date.now() + LOCK_DURATION_MS);
+      }
+      await admin.save();
+
+      await logActivity({
+        level: 'warn',
+        category: 'auth',
+        action: 'totp_login_failed',
+        message: `Failed authenticator login attempt (${admin.failedAttempts}/${MAX_FAILED_ATTEMPTS})`
+      });
+
+      return res.status(401).json({ error: 'Invalid or expired authenticator / recovery code' });
+    }
+
+    admin.failedAttempts = 0;
+    admin.lockUntil = null;
+    await admin.save();
+
+    let user = await User.findOne({});
     if (!user) {
-      await logActivity({
-        level: 'warn',
-        category: 'auth',
-        action: 'login_failed',
-        message: `Failed login attempt for ${normalizedEmail}`
+      user = await User.create({
+        email: env.adminEmail,
+        passwordHash: '',
+        name: admin.label || 'Vaibhav Verma',
+        role: 'admin'
       });
-      return res.status(401).json({ error: 'Invalid email or password' });
     }
-
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) {
-      await logActivity({
-        level: 'warn',
-        category: 'auth',
-        action: 'login_failed',
-        message: `Invalid password attempt for ${normalizedEmail}`
-      });
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-
     user.lastLoginAt = new Date();
     await user.save();
 
     const token = signAuthToken(user);
     res.cookie(AUTH_COOKIE_NAME, token, getCookieOptions());
 
+    const remainingRecoveryCodes = (admin.recoveryCodes || []).filter((r) => !r.used).length;
+
     await logActivity({
       level: 'info',
       category: 'auth',
-      action: 'login_success',
-      message: `Admin logged in (${user.email})`
+      action: 'totp_login_success',
+      message: usedRecoveryCode
+        ? `Admin signed in with offline recovery code (${remainingRecoveryCodes} remaining)`
+        : 'Admin signed in with Google Authenticator'
     });
 
     return res.json({
       token,
+      usedRecoveryCode,
+      remainingRecoveryCodes,
       user: {
         id: user._id,
         email: user.email,
@@ -113,29 +182,6 @@ router.get('/me', requireAuth, (req, res) => {
       lastLoginAt: req.user.lastLoginAt
     }
   });
-});
-
-router.post('/change-password', requireAuth, async (req, res, next) => {
-  try {
-    const { currentPassword, newPassword } = ChangePasswordSchema.parse(req.body);
-    const user = await User.findById(req.user._id);
-    const ok = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!ok) {
-      return res.status(400).json({ error: 'Current password is incorrect' });
-    }
-    user.passwordHash = await bcrypt.hash(newPassword, 12);
-    await user.save();
-
-    await logActivity({
-      level: 'info',
-      category: 'auth',
-      action: 'password_changed',
-      message: 'Admin password updated'
-    });
-    return res.json({ ok: true });
-  } catch (err) {
-    next(err);
-  }
 });
 
 export default router;

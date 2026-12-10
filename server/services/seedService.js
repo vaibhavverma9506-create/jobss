@@ -1,9 +1,8 @@
-import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { AgentSettings, Profile, User } from '../models/index.js';
 
 /**
- * Ensures singleton AgentSettings, Vaibhav Verma's Profile, and initial admin User exist.
+ * Ensures singleton AgentSettings, Vaibhav Verma's Profile, and linked single User exist.
  */
 export async function ensureBootstrapData() {
   let settings = await AgentSettings.findOne({ singletonKey: 'default' });
@@ -20,13 +19,12 @@ export async function ensureBootstrapData() {
     });
   }
 
-  let user = await User.findOne({ email: env.adminEmail });
-  if (!user && env.adminPassword) {
-    const passwordHash = await bcrypt.hash(env.adminPassword, 12);
+  let user = await User.findOne({});
+  if (!user) {
     user = await User.create({
       email: env.adminEmail,
-      passwordHash,
-      name: 'Vaibhav Verma',
+      passwordHash: '',
+      name: env.totpLabel || 'Vaibhav Verma',
       role: 'admin'
     });
   }
@@ -34,7 +32,7 @@ export async function ensureBootstrapData() {
   let profile = await Profile.findOne({});
   if (!profile) {
     profile = await Profile.create({
-      userId: user?._id || null,
+      userId: user._id,
       name: 'Vaibhav Verma',
       education: 'B.Tech Computer Science and Engineering',
       university: 'GLA University, Mathura',

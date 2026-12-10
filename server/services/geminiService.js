@@ -138,7 +138,7 @@ export class GeminiService {
 
   async generateWithRetry({ contents, systemInstruction, modelName, tools, responseMimeType = 'application/json', retries = 2 }) {
     const ai = this.getClient();
-    const model = modelName || env.geminiModel || 'gemini-2.5-flash';
+    const model = modelName || env.geminiModel || 'gemini-3.5-flash-lite';
     let lastErr;
 
     for (let attempt = 0; attempt <= retries; attempt++) {

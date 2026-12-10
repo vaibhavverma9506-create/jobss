@@ -9,6 +9,7 @@
     "start": "npm --prefix server run start",
     "build": "npm --prefix client run build",
     "vercel-build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
+    "setup-admin": "npm --prefix server run setup-admin",
     "test": "npm --prefix server test"
   }
 }

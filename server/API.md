@@ -3,11 +3,11 @@
 All private routes require a valid JWT via `HttpOnly` cookie (`careerpilot_token`) or `Authorization: Bearer <token>` header.
 State-changing cookie requests also enforce Origin/Referer CSRF verification.
 
-## Authentication
-- `POST /api/auth/login` — Authenticate single-user admin with `{ email, password }`. Sets `HttpOnly` cookie and returns `{ token, user }`. Rate-limited (20 req / 15 min).
+## Authentication (Single-Admin Google Authenticator TOTP)
+- `GET /api/auth/status` — Public check returning `{ configured, label, issuer, lockedUntil }`.
+- `POST /api/auth/login` — Authenticate single-user admin with `{ code }` (6-digit Google Authenticator TOTP or offline one-time recovery code; no email/password required). Enforces anti-replay step checks and 5-attempt lockout. Sets `HttpOnly` cookie and returns `{ token, user, usedRecoveryCode, remainingRecoveryCodes }`.
 - `POST /api/auth/logout` — Clears auth cookie.
-- `GET /api/auth/me` — Returns current authenticated user profile (never returns passwordHash or OAuth tokens).
-- `POST /api/auth/change-password` — Updates admin password after verifying `currentPassword`.
+- `GET /api/auth/me` — Returns current authenticated user profile (never returns OAuth tokens or TOTP secrets).
 
 ## Dashboard
 - `GET /api/dashboard/stats` — Returns 13 overview metrics, 7-day discovery/send trend (`Asia/Kolkata`), provider breakdown, Gemini API usage, and recent activity logs.

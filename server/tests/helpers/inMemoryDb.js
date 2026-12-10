@@ -65,6 +65,7 @@ function matchesFilter(doc, filter = {}) {
 }
 
 const UNIQUE_KEYS = {
+  Admin: [['singletonKey']],
   User: [['email']],
   Job: [['dedupeHash']],
   Application: [['dedupeKey']],

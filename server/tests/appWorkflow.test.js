@@ -8,12 +8,12 @@ process.env.JWT_SECRET = 'test_jwt_secret_key_with_at_least_32_characters_long';
 process.env.TOKEN_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 process.env.CRON_SECRET = 'test_cron_secret_at_least_32_chars_xyz';
 process.env.ADMIN_EMAIL = 'vaibhav@example.com';
-process.env.ADMIN_PASSWORD = 'StrongTestPassword123!';
 process.env.GEMINI_API_KEY = 'mock-gemini-key';
 
 const models = await import('../models/index.js');
 const { installInMemoryMongooseStore } = await import('./helpers/inMemoryDb.js');
 const { store, resetAll } = installInMemoryMongooseStore({
+  Admin: models.Admin,
   User: models.User,
   Profile: models.Profile,
   Job: models.Job,
@@ -36,6 +36,12 @@ const { encryptText, decryptText } = await import('../utils/crypto.js');
 const { buildMimeMessageWithAttachment, UncertainDeliveryError } = await import(
   '../services/gmailService.js'
 );
+const {
+  encryptSecret,
+  generateRecoveryCodes,
+  generateTotpCode,
+  generateTotpSetup
+} = await import('../services/totpService.js');
 const { normalizeJobRecord } = await import('../services/providers/normalizer.js');
 
 const SAMPLE_PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF');
@@ -162,14 +168,30 @@ async function setupContext({ mailSenderOverride, reconcilerOverride, replyFetch
   return { app, services, sentCalls };
 }
 
+async function setupAdminTotp() {
+  const existing = await models.Admin.findOne({ singletonKey: 'primary_admin' });
+  if (existing) {
+    throw new Error('Admin already exists in test setup');
+  }
+  const { secret } = generateTotpSetup('Vaibhav Verma', 'CareerPilot AI');
+  const { plainCodes, hashedRecords } = generateRecoveryCodes(4);
+  await models.Admin.create({
+    singletonKey: 'primary_admin',
+    label: 'Vaibhav Verma',
+    totpSecretEncrypted: encryptSecret(secret),
+    recoveryCodes: hashedRecords
+  });
+  return { secret, plainCodes };
+}
+
 async function loginAgent(app) {
+  const { secret } = await setupAdminTotp();
+  const code = generateTotpCode(secret);
   const agent = request.agent(app);
-  const res = await agent
-    .post('/api/auth/login')
-    .send({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
+  const res = await agent.post('/api/auth/login').send({ code });
   assert.equal(res.status, 200);
   assert.ok(res.body.token);
-  return { agent, token: res.body.token };
+  return { agent, token: res.body.token, secret };
 }
 
 test('1 & 2 & 3 & 5 & 6 & 7 & 14: Security, cron scheduling, deduplication, and zero auto-send', async () => {
@@ -472,4 +494,48 @@ test('Token encryption, MIME attachment builder, and HR reply sync with manual a
   assert.equal(pendingRes.body.items.length, 1);
   assert.equal(pendingRes.body.items[0].isFollowUp, true);
   assert.equal(pendingRes.body.items[0].status, 'PENDING_APPROVAL');
+});
+
+test('Passwordless Google Authenticator TOTP, anti-replay, recovery codes, and lockout', async () => {
+  const { app } = await setupContext();
+
+  // Before setup-admin runs, status is configured: false and login returns 503
+  const statusBefore = await request(app).get('/api/auth/status');
+  assert.equal(statusBefore.status, 200);
+  assert.equal(statusBefore.body.configured, false);
+
+  const loginBeforeSetup = await request(app).post('/api/auth/login').send({ code: '123456' });
+  assert.equal(loginBeforeSetup.status, 503);
+
+  const { secret, plainCodes } = await setupAdminTotp();
+  const statusAfter = await request(app).get('/api/auth/status');
+  assert.equal(statusAfter.body.configured, true);
+
+  // Valid TOTP succeeds
+  const validCode = generateTotpCode(secret);
+  const okLogin = await request(app).post('/api/auth/login').send({ code: validCode });
+  assert.equal(okLogin.status, 200);
+  assert.equal(okLogin.body.usedRecoveryCode, false);
+
+  // Replaying the exact same TOTP code must be rejected (anti-replay)
+  const replayRes = await request(app).post('/api/auth/login').send({ code: validCode });
+  assert.equal(replayRes.status, 401);
+
+  // Valid offline recovery code works once
+  const recLogin = await request(app).post('/api/auth/login').send({ code: plainCodes[0] });
+  assert.equal(recLogin.status, 200);
+  assert.equal(recLogin.body.usedRecoveryCode, true);
+  assert.equal(recLogin.body.remainingRecoveryCodes, 3);
+
+  // Reusing same recovery code must fail
+  const recReuse = await request(app).post('/api/auth/login').send({ code: plainCodes[0] });
+  assert.equal(recReuse.status, 401);
+
+  // 4 more invalid attempts trigger lockout (5 total failed attempts -> lockUntil set -> 6th returns 429)
+  for (let i = 0; i < 4; i++) {
+    const bad = await request(app).post('/api/auth/login').send({ code: '000000' });
+    assert.equal(bad.status, 401);
+  }
+  const locked = await request(app).post('/api/auth/login').send({ code: plainCodes[1] });
+  assert.equal(locked.status, 429);
 });

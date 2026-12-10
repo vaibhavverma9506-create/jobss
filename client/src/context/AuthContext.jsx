@@ -22,13 +22,13 @@ export function AuthProvider({ children }) {
     refreshMe();
   }, [refreshMe]);
 
-  const login = async (email, password) => {
+  const login = async (code) => {
     const data = await apiRequest('/auth/login', {
       method: 'POST',
-      body: { email, password }
+      body: { code }
     });
     setUser(data.user);
-    return data.user;
+    return data;
   };
 
   const logout = async () => {

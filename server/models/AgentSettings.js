@@ -39,7 +39,7 @@ const agentSettingsSchema = new mongoose.Schema(
     maxDailyEmails: { type: Number, default: 20, min: 1, max: 100 },
     minMatchScore: { type: Number, default: 75, min: 0, max: 100 },
     jobMaxAgeDays: { type: Number, default: 7, min: 1, max: 30 },
-    geminiModel: { type: String, default: 'gemini-2.5-flash' },
+    geminiModel: { type: String, default: 'gemini-3.5-flash-lite' },
     defaultResumeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Resume',

@@ -1,3 +1,4 @@
+export { Admin } from './Admin.js';
 export { User } from './User.js';
 export { Profile } from './Profile.js';
 export { Job } from './Job.js';

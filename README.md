@@ -65,8 +65,13 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
    - Server: copy `server/.env.example` to `server/.env` and set `MONGO_URI`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, `GEMINI_API_KEY`, and Google OAuth credentials.
    - Client: copy `client/.env.example` to `client/.env` (`VITE_API_BASE_URL=/api` locally, or your deployed backend URL if hosted separately).
 
-3. **Start backend & frontend (in two terminals):**
-   *(Admin user from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, Vaibhav's profile, and default settings are initialized automatically on first server start.)*
+3. **Set up Single-Admin Google Authenticator Login:**
+   *(Run once to generate your TOTP QR code and 8 offline recovery codes. Use `-- --reset` to rotate.)*
+   ```bash
+   npm run setup-admin
+   ```
+
+4. **Start backend & frontend (in two terminals):**
    ```bash
    npm run dev:server
    npm run dev:client
@@ -90,7 +95,7 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 - Copy the SRV connection string to `MONGO_URI`.
 
 ### 2. Google Gemini API (`@google/genai`)
-- Create an API key in Google AI Studio and set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash`.
+- Create an API key in Google AI Studio and set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
 - **Quota Note:** Google AI Studio free tier enforces per-minute (RPM), tokens-per-minute (TPM), and daily (RPD) limits that vary by model and Google account region, and Google Search grounding (`googleSearch`) has separate daily quota/billing rules depending on your tier. CareerPilot AI logs every call in `APIUsage`, handles HTTP 429 quota errors gracefully, and lets you configure `MAX_DAILY_DRAFTS` and toggle `geminiGrounding` in Settings.
 
 ### 3. Google Gmail OAuth 2.0

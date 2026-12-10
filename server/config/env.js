@@ -23,9 +23,11 @@ export const env = {
   tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY || '',
   adminEmail: (process.env.ADMIN_EMAIL || 'vaibhav@example.com').toLowerCase().trim(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
+  totpIssuer: process.env.TOTP_ISSUER || 'CareerPilot AI',
+  totpLabel: process.env.TOTP_LABEL || 'Vaibhav Verma',
 
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
 
   joobleApiKey: process.env.JOOBLE_API_KEY || '',
   adzunaAppId: process.env.ADZUNA_APP_ID || '',
