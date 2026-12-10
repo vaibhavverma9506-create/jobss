@@ -42,7 +42,9 @@ const {
   generateTotpCode,
   generateTotpSetup
 } = await import('../services/totpService.js');
-const { normalizeJobRecord } = await import('../services/providers/normalizer.js');
+const { isIndiaEligibleJob, normalizeJobRecord } = await import(
+  '../services/providers/normalizer.js'
+);
 
 const SAMPLE_PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF');
 
@@ -600,6 +602,14 @@ test('Company-by-company Gemini draft generation from emails.json saves PENDING_
 test('Gemini AI job search filters, ranks real board jobs, and saves deduplicated matches', async () => {
   const { app, sentCalls } = await setupContext();
   const { agent } = await loginAgent(app);
+
+  // Verify India-only filter accepts India cities/Remote India and rejects Berlin/London/USA/Malaysia
+  assert.equal(isIndiaEligibleJob({ location: 'Noida', description: 'Hybrid role' }), true);
+  assert.equal(isIndiaEligibleJob({ location: 'Bengaluru', description: 'Onsite' }), true);
+  assert.equal(isIndiaEligibleJob({ location: 'Remote', description: 'Open to India (IST)' }), true);
+  assert.equal(isIndiaEligibleJob({ location: 'Berlin, Germany', description: 'Backend' }), false);
+  assert.equal(isIndiaEligibleJob({ location: 'London (GB)', description: 'Python' }), false);
+  assert.equal(isIndiaEligibleJob({ location: 'Malaysia', description: 'DevOps' }), false);
 
   const searchRes = await agent
     .post('/api/jobs/gemini-search')

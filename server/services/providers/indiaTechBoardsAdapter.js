@@ -36,13 +36,13 @@ export async function fetchIndiaTechBoardJobs({ roles = [] }) {
       await recordApiUsage({ provider: 'india_boards', success: true });
 
       for (const item of data.jobs || []) {
-        const loc = item.location?.name || 'Bengaluru, India';
+        const loc = item.location?.name || 'unknown';
         const norm = normalizeJobRecord({
           companyName: board.company,
           companyWebsite: board.website,
           title: item.title,
           description: item.content || item.title,
-          location: loc.toLowerCase().includes('india') ? loc : `${loc}, India`,
+          location: loc,
           postedAt: item.updated_at || null,
           applyUrl: item.absolute_url,
           sourceUrl: item.absolute_url,
@@ -75,13 +75,13 @@ export async function fetchIndiaTechBoardJobs({ roles = [] }) {
       await recordApiUsage({ provider: 'india_boards', success: true });
 
       for (const item of Array.isArray(list) ? list : []) {
-        const loc = item.categories?.location || 'Bengaluru, India';
+        const loc = item.categories?.location || 'unknown';
         const norm = normalizeJobRecord({
           companyName: board.company,
           companyWebsite: board.website,
           title: item.text,
           description: item.descriptionPlain || item.description || item.text,
-          location: loc.toLowerCase().includes('india') ? loc : `${loc}, India`,
+          location: loc,
           workMode: item.workplaceType === 'remote' ? 'Remote' : item.workplaceType === 'hybrid' ? 'Hybrid' : 'Onsite',
           postedAt: item.createdAt ? new Date(item.createdAt) : null,
           applyUrl: item.hostedUrl || item.applyUrl,
