@@ -104,32 +104,50 @@ export function isWithinMaxAge(postedAt, maxAgeDays = 7) {
 }
 
 export function matchesTargetRoleOrTech(job, preferredRoles = []) {
-  const haystack = `${job.title} ${job.description}`.toLowerCase();
-  const roleKeywords = [
-    'intern',
-    'fresher',
-    'entry',
-    'junior',
-    'graduate',
+  const title = String(job.title || '').toLowerCase();
+  const titleKeywords = [
     'software engineer',
+    'software developer',
     'sde',
-    'developer',
     'full stack',
+    'fullstack',
     'mern',
-    'react',
-    'node',
-    'backend',
     'frontend',
-    'genai',
+    'front-end',
+    'backend',
+    'back-end',
+    'react',
+    'node.js',
+    'nodejs',
     'javascript',
-    'java'
+    'typescript',
+    'java developer',
+    'python developer',
+    'genai',
+    'ai engineer',
+    'web developer',
+    'engineer intern',
+    'developer intern',
+    'sde intern',
+    'fresher'
   ];
-  const customTerms = preferredRoles
-    .flatMap((r) => String(r).toLowerCase().split(/\s+/))
-    .filter((w) => w.length > 3);
-  const allTerms = new Set([...roleKeywords, ...customTerms]);
-  for (const term of allTerms) {
-    if (haystack.includes(term)) return true;
+
+  // Reject clearly non-software support/sales/travel roles even if "intern" appears
+  const excludeTitle = /\b(travel|consultant|sales|marketing|recruiter|hr|support specialist|legal|accountant|nurse|driver|designer|video editor)\b/;
+  if (excludeTitle.test(title)) {
+    return false;
   }
+
+  for (const kw of titleKeywords) {
+    if (title.includes(kw)) return true;
+  }
+
+  for (const role of preferredRoles) {
+    const cleanRole = String(role || '').toLowerCase().trim();
+    if (cleanRole.length >= 4 && title.includes(cleanRole)) {
+      return true;
+    }
+  }
+
   return false;
 }
