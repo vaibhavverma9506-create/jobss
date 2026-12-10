@@ -1,5 +1,5 @@
-import { sha256 } from '../utils/crypto.js';
-import { isValidEmail, normalizeUrl, stripHtmlToPlainText } from '../utils/sanitize.js';
+import { sha256 } from '../../utils/crypto.js';
+import { isValidEmail, normalizeUrl, stripHtmlToPlainText } from '../../utils/sanitize.js';
 
 export function extractPublishedEmail(text, explicitEmail = '') {
   if (explicitEmail && isValidEmail(explicitEmail)) {
