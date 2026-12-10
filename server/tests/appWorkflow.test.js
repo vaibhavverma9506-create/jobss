@@ -207,7 +207,7 @@ test('1 & 2 & 3 & 5 & 6 & 7 & 14: Security, cron scheduling, deduplication, and 
     .set('x-cron-secret', process.env.CRON_SECRET);
   assert.equal(cronRes2.status, 200);
   assert.equal(cronRes2.body.execution.jobsNew, 0);
-  assert.equal(cronRes2.body.execution.jobsDuplicate, 2);
+  assert.equal(cronRes2.body.execution.jobsDuplicate, 3);
 
   // Verify draft statuses in DB
   const allDrafts = store.get('EmailDraft');

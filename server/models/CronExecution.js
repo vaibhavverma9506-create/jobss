@@ -31,7 +31,7 @@ const cronExecutionSchema = new mongoose.Schema(
     errors: { type: [String], default: [] },
     logs: { type: [String], default: [] }
   },
-  { timestamps: true }
+  { timestamps: true, suppressReservedKeysWarning: true }
 );
 
 export const CronExecution =

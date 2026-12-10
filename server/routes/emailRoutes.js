@@ -31,7 +31,7 @@ router.get('/pending', requireAuth, async (req, res, next) => {
   try {
     const statusFilter = req.query.status
       ? String(req.query.status)
-      : { $in: ['PENDING_APPROVAL', 'APPROVED', 'MANUAL_APPLICATION_REQUIRED'] };
+      : { $in: ['PENDING_APPROVAL', 'APPROVED'] };
 
     const drafts = await EmailDraft.find({ status: statusFilter })
       .populate('jobId', 'location workMode stipendOrSalary applyUrl sourceProvider sourceUrl postedAt')
