@@ -674,3 +674,55 @@ test('tracker validates dates and distinguishes omitted dates from cleared dates
   const cleared = await agent.patch(path).send({ scheduledAt: '' }).expect(200);
   assert.equal(cleared.body.interview.scheduledAt, null);
 });
+
+test('authenticated scheduled search finds a cited employer inbox and applies once', async () => {
+  const { GeminiService } = await import('../services/geminiService.js');
+  const { app, services, sentCalls } = await setupContext();
+  const { agent } = await loginAgent(app);
+  await agent.post('/api/resumes/upload')
+    .field('name', 'Application CV').field('category', 'Full Stack Developer')
+    .field('isDefault', 'true').attach('file', SAMPLE_PDF, 'CV.pdf').expect(201);
+  await agent.patch('/api/settings').send({ autoSendEnabled: true }).expect(200);
+  const email = 'careers@cloudscale.com';
+  const uri = 'https://cloudscale.com/careers';
+  const lookup = new GeminiService({ models: {
+    async generateContent({ config }) {
+      assert.deepEqual(config.tools, [{ googleSearch: {} }]);
+      return { text: email, candidates: [{ groundingMetadata: {
+        groundingChunks: [{ web: { uri } }],
+        groundingSupports: [{ segment: { text: email }, groundingChunkIndices: [0] }]
+      } }] };
+    }
+  } });
+  services.gemini.findHiringContact = lookup.findHiringContact.bind(lookup);
+  const path = '/api/cron/search';
+  await request(app).get(path).expect(401);
+  await request(app).head(path).expect(405);
+  const run = () => request(app).get(path).set('Authorization', 'Bearer ' + process.env.CRON_SECRET);
+  const first = await run().expect(200);
+  assert.equal(first.body.emailsSent, 2, JSON.stringify(first.body.execution.errors));
+  assert.equal((await run().expect(200)).body.emailsSent, 0);
+  assert.equal(sentCalls.filter(call => call.to === email).length, 1);
+  const job = await models.Job.findOne({ companyName: 'CloudScale Labs' });
+  assert.equal(job.hiringContactSource, uri);
+});
+
+test('contact lookup rejects unsupported, unrelated and non-hiring addresses', async () => {
+  const { citedContact, findHiringContact } = await import('../services/hiringContactService.js');
+  const email = 'jobs@acme.com';
+  const metadata = {
+    groundingChunks: [{ web: { uri: 'https://vertexaisearch.cloud.google.com/redirect/example', title: 'acme.com' } }],
+    groundingSupports: [{ segment: { text: email }, groundingChunkIndices: [0] }]
+  };
+  assert.equal(citedContact(email, metadata).email, email);
+  assert.equal(citedContact(email, {}), null);
+  assert.equal(citedContact('other@acme.com', metadata), null);
+  assert.equal(await findHiringContact({ companyName: 'Different Company' }, {}, {
+    findHiringContact: async () => citedContact(email, metadata)
+  }), null);
+  metadata.groundingChunks[0].web.title = 'acme.com.example.org';
+  assert.equal(citedContact(email, metadata), null);
+  metadata.groundingChunks[0].web.title = 'acme.com';
+  metadata.groundingSupports[0].segment.text = 'privacy@acme.com';
+  assert.equal(citedContact('privacy@acme.com', metadata), null);
+});
