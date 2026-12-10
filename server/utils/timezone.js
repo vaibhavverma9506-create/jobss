@@ -2,30 +2,41 @@ import { env } from '../config/env.js';
 
 const DEFAULT_TZ = env.timezone || 'Asia/Kolkata';
 
-/**
- * Returns YYYY-MM-DD in Asia/Kolkata (or configured timezone).
- */
+const formatters = new Map();
+
 export function getDateKey(date = new Date(), timeZone = DEFAULT_TZ) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(date);
+  if (!formatters.has(timeZone)) {
+    formatters.set(timeZone, new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+    }));
+  }
+  const parts = formatters.get(timeZone).formatToParts(date);
   const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return `${map.year}-${map.month}-${map.day}`;
+  return [map.year, map.month, map.day].join('-');
 }
 
-/**
- * Returns UTC Date representing the start of today in Asia/Kolkata.
- */
+// Find the first instant of this local date, even when clocks skip midnight.
 export function getStartOfDayInTimezone(date = new Date(), timeZone = DEFAULT_TZ) {
-  const dateKey = getDateKey(date, timeZone);
-  // Asia/Kolkata is fixed UTC+05:30; for general tz support use offset detection
-  if (timeZone === 'Asia/Kolkata') {
-    return new Date(`${dateKey}T00:00:00.000+05:30`);
+  const key = getDateKey(date, timeZone);
+  let high = date.getTime();
+  let low = high - 48 * 60 * 60 * 1000;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (getDateKey(mid, timeZone) < key) low = mid + 1;
+    else high = mid;
   }
-  return new Date(`${dateKey}T00:00:00.000Z`);
+  return new Date(low);
+}
+
+export function getRecentDays(date, timeZone, count) {
+  const days = [];
+  let cursor = date;
+  while (days.length < count) {
+    const start = getStartOfDayInTimezone(cursor, timeZone);
+    days.push({ key: getDateKey(cursor, timeZone), start });
+    cursor = new Date(start.getTime() - 1);
+  }
+  return days.reverse();
 }
 
 export function formatInTimezone(date, timeZone = DEFAULT_TZ) {

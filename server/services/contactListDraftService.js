@@ -7,7 +7,13 @@ import { sha256 } from '../utils/crypto.js';
 import { logActivity } from '../utils/logger.js';
 import { isValidEmail } from '../utils/sanitize.js';
 import { getStartOfDayInTimezone } from '../utils/timezone.js';
-import { computeDraftContentHash, resolveResumeForJob } from './emailWorkflowService.js';
+import {
+  approveAndSendDraft,
+  computeDraftContentHash,
+  isAutoSendEnabled,
+  resolveResumeForJob,
+  shouldAutoUseSmtp
+} from './emailWorkflowService.js';
 import { geminiService } from './geminiService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -191,16 +197,18 @@ export async function getContactListSummary(filePath = DEFAULT_EMAILS_PATH) {
 }
 
 /**
- * Generates personalized PENDING_APPROVAL email drafts one by one using Gemini
- * for companies in server/config/emails.json. Never sends emails automatically.
+ * Generates personalized email drafts one by one using Gemini for companies in
+ * server/config/emails.json, and auto-sends them when auto-send is enabled.
  */
 export async function generateDraftsFromContacts({
   userId,
+  user = null,
   profile,
   settings,
   batchSize = 5,
   roleTitle = 'Software Engineer / Full Stack Developer Intern',
   gemini = geminiService,
+  mailSenderOverride = null,
   filePath = DEFAULT_EMAILS_PATH,
   delayMs = 350
 }) {
@@ -223,6 +231,8 @@ export async function generateDraftsFromContacts({
 
   const createdDrafts = [];
   const errors = [];
+  let sentCount = 0;
+  const autoSendActive = isAutoSendEnabled(settings);
 
   for (let i = 0; i < targets.length; i++) {
     const email = targets[i];
@@ -299,6 +309,21 @@ export async function generateDraftsFromContacts({
       await job.save();
       createdDrafts.push(draft);
 
+      if (autoSendActive && userId) {
+        try {
+          await approveAndSendDraft({
+            draftId: draft._id,
+            userId,
+            settings,
+            useSmtp: shouldAutoUseSmtp(user),
+            mailSenderOverride
+          });
+          sentCount++;
+        } catch (sendErr) {
+          errors.push({ email, error: `Auto-send failed: ${sendErr.message}` });
+        }
+      }
+
       if (delayMs > 0 && i < targets.length - 1) {
         await new Promise((r) => setTimeout(r, delayMs));
       }
@@ -315,12 +340,14 @@ export async function generateDraftsFromContacts({
     level: errors.length ? 'warn' : 'info',
     category: 'email',
     action: 'contact_drafts_generated',
-    message: `Generated ${createdDrafts.length} email drafts one-by-one from emails.json (${errors.length} errors).`
+    message: `Generated ${createdDrafts.length} email drafts one-by-one from emails.json (${sentCount} auto-sent, ${errors.length} errors).`
   });
 
   return {
     processed: targets.length,
     created: createdDrafts.length,
+    sentCount,
+    autoSent: autoSendActive,
     remainingCount: Math.max(0, summary.remainingCount - createdDrafts.length),
     drafts: createdDrafts,
     errors

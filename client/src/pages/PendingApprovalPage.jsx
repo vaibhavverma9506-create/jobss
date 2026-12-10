@@ -169,7 +169,9 @@ export function PendingApprovalPage() {
         body: { batchSize: Number(batchSize), roleTitle: outreachRole }
       });
       showToast(
-        `Generated ${res.created || 0} drafts one-by-one (${res.remainingCount || 0} remaining in emails.json).`,
+        res.autoSent
+          ? `Generated ${res.created || 0} & auto-sent ${res.sentCount || 0} email(s) (${res.remainingCount || 0} remaining in emails.json).`
+          : `Generated ${res.created || 0} drafts one-by-one (${res.remainingCount || 0} remaining in emails.json).`,
         res.errors?.length ? 'info' : 'success'
       );
       loadData();
@@ -281,9 +283,16 @@ export function PendingApprovalPage() {
                   Gmail Connected
                 </span>
               )}
+              {contactsSummary.autoSendEnabled && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                  Auto-Send Active
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Generates personalized drafts one-by-one using Gemini per company domain and saves them here for your approval.
+              {contactsSummary.autoSendEnabled
+                ? 'Generates personalized drafts one-by-one using Gemini and auto-sends them immediately with your default PDF résumé.'
+                : 'Generates personalized drafts one-by-one using Gemini per company domain and saves them here for your approval.'}
             </p>
           </div>
 

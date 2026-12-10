@@ -8,7 +8,13 @@ import {
   User
 } from '../models/index.js';
 import { logActivity } from '../utils/logger.js';
-import { analyzeJobWithAI, createEmailDraftForJob } from './emailWorkflowService.js';
+import {
+  analyzeJobWithAI,
+  approveAndSendDraft,
+  createEmailDraftForJob,
+  isAutoSendEnabled,
+  shouldAutoUseSmtp
+} from './emailWorkflowService.js';
 import { geminiService } from './geminiService.js';
 import { searchAndStoreJobs } from './jobSearchService.js';
 import { ensureBootstrapData } from './seedService.js';
@@ -19,13 +25,13 @@ const SOFT_DEADLINE_MS = 45 * 1000; // Leave headroom inside Vercel 60s serverle
 
 /**
  * Executes one bounded job-discovery, AI-matching, and draft-generation cycle.
- * SECURITY INVARIANT: This service NEVER sends emails. It only saves PENDING_APPROVAL
- * or MANUAL_APPLICATION_REQUIRED drafts.
+ * Sends newly generated drafts automatically ONLY when auto-send is explicitly enabled.
  */
 export async function runScheduledSearchCycle({
   triggerSource = 'cron-job.org',
   providerOverrides = null,
   gemini = geminiService,
+  mailSenderOverride = null,
   maxJobsToAnalyze = 10
 } = {}) {
   const startedAt = new Date();
@@ -119,8 +125,10 @@ export async function runScheduledSearchCycle({
 
     let jobsAnalyzed = 0;
     let draftsGenerated = 0;
+    let emailsAutoSent = 0;
     let manualRequiredCount = 0;
     let timedOutEarly = false;
+    const autoSendActive = isAutoSendEnabled(settings);
 
     for (const job of pendingJobs) {
       if (Date.now() - startedAt.getTime() > SOFT_DEADLINE_MS) {
@@ -148,6 +156,20 @@ export async function runScheduledSearchCycle({
               manualRequiredCount++;
             } else {
               draftsGenerated++;
+              if (autoSendActive && adminUser?._id) {
+                try {
+                  await approveAndSendDraft({
+                    draftId: draftRes.draft._id,
+                    userId: adminUser._id,
+                    settings,
+                    useSmtp: shouldAutoUseSmtp(adminUser),
+                    mailSenderOverride
+                  });
+                  emailsAutoSent++;
+                } catch (sendErr) {
+                  errors.push(`Auto-send for ${job.title}: ${sendErr.message}`);
+                }
+              }
             }
           }
         }
@@ -160,6 +182,7 @@ export async function runScheduledSearchCycle({
 
     execution.jobsAnalyzed = jobsAnalyzed;
     execution.draftsGenerated = draftsGenerated;
+    execution.emailsAutoSent = emailsAutoSent;
     execution.manualRequiredCount = manualRequiredCount;
     execution.checkpoint.lastProcessedStage = timedOutEarly ? 'partial_checkpoint' : 'completed';
     execution.errors = errors;
@@ -179,7 +202,7 @@ export async function runScheduledSearchCycle({
       level: errors.length ? 'warn' : 'info',
       category: 'cron',
       action: 'search_cycle_finished',
-      message: `Search cycle ${execution.status}: ${searchRes.jobsNew} new jobs, ${draftsGenerated} drafts pending approval, ${manualRequiredCount} manual links.`,
+      message: `Search cycle ${execution.status}: ${searchRes.jobsNew} new jobs, ${draftsGenerated} drafts (${emailsAutoSent} auto-sent), ${manualRequiredCount} manual links.`,
       metadata: { executionId: execution._id }
     });
 

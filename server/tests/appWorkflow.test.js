@@ -9,6 +9,8 @@ process.env.TOKEN_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789ab
 process.env.CRON_SECRET = 'test_cron_secret_at_least_32_chars_xyz';
 process.env.ADMIN_EMAIL = 'vaibhav@example.com';
 process.env.GEMINI_API_KEY = 'mock-gemini-key';
+process.env.REQUIRE_APPROVAL = 'true';
+process.env.AUTO_SEND = 'false';
 
 const models = await import('../models/index.js');
 const { installInMemoryMongooseStore } = await import('./helpers/inMemoryDb.js');
@@ -622,4 +624,53 @@ test('Gemini AI job search filters, ranks real board jobs, and saves deduplicate
   assert.equal(searchRes.body.jobsNew, 1);
   assert.equal(searchRes.body.savedJobs[0].matchScore, 92);
   assert.equal(sentCalls.length, 0);
+});
+
+test('Auto-send sends eligible job & contact emails when explicitly enabled via settings/env', async () => {
+  const { app, sentCalls } = await setupContext();
+  const { agent } = await loginAgent(app);
+
+  // Upload default PDF résumé required for sending
+  const uploadRes = await agent
+    .post('/api/resumes/upload')
+    .field('name', 'Vaibhav Auto CV')
+    .field('category', 'Full Stack Developer')
+    .field('isDefault', 'true')
+    .attach('file', SAMPLE_PDF, 'Vaibhav_Auto.pdf');
+  assert.equal(uploadRes.status, 201);
+
+  // Enable autoSendEnabled via settings
+  const patchRes = await agent
+    .patch('/api/settings')
+    .send({ autoSendEnabled: true });
+  assert.equal(patchRes.status, 200);
+  assert.equal(patchRes.body.settings.autoSendEnabled, true);
+
+  // Cron search now auto-sends the Acme Tech India draft (with verified email) while leaving CloudScale Labs as MANUAL_APPLICATION_REQUIRED
+  const cronRes = await request(app)
+    .post('/api/cron/search')
+    .set('x-cron-secret', process.env.CRON_SECRET);
+  assert.equal(cronRes.status, 200);
+  assert.equal(cronRes.body.emailsSent, 1);
+  assert.equal(sentCalls.length, 1);
+  assert.equal(sentCalls[0].to, 'hr@acmetech.in');
+  assert.equal(sentCalls[0].attachment.fileName, 'Vaibhav_Auto.pdf');
+});
+
+test('tracker validates dates and distinguishes omitted dates from cleared dates', async () => {
+  const { app } = await setupContext();
+  const { agent } = await loginAgent(app);
+  const role = { companyName: 'Example', roleTitle: 'Engineer' };
+  await agent.post('/api/assignments').send({
+    ...role, title: 'Exercise', deadlineAt: 'invalid'
+  }).expect(400);
+  const created = await agent.post('/api/interviews').send({
+    ...role, scheduledAt: '2026-12-10T09:30+05:30'
+  }).expect(201);
+  const path = '/api/interviews/' + created.body.interview._id;
+  await agent.patch(path).send({ scheduledAt: 'invalid' }).expect(400);
+  const updated = await agent.patch(path).send({ notes: 'Round one' }).expect(200);
+  assert.equal(updated.body.interview.scheduledAt, '2026-12-10T04:00:00.000Z');
+  const cleared = await agent.patch(path).send({ scheduledAt: '' }).expect(200);
+  assert.equal(cleared.body.interview.scheduledAt, null);
 });

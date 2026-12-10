@@ -66,6 +66,7 @@ const agentSettingsSchema = new mongoose.Schema(
       geminiGrounding: { type: Boolean, default: true }
     },
     indiaOnly: { type: Boolean, default: true },
+    autoSendEnabled: { type: Boolean, default: null },
     careerPageUrls: {
       type: [String],
       default: []

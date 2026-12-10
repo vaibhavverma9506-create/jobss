@@ -51,6 +51,8 @@ export function SettingsPage() {
     try {
       const payload = {
         agentEnabled: Boolean(settings.agentEnabled),
+        autoSendEnabled: Boolean(settings.autoSendEnabled),
+        indiaOnly: settings.indiaOnly !== false,
         searchIntervalMinutes: Number(settings.searchIntervalMinutes),
         maxDailyDrafts: Number(settings.maxDailyDrafts),
         maxDailyEmails: Number(settings.maxDailyEmails),
@@ -121,15 +123,26 @@ export function SettingsPage() {
         </p>
       </div>
 
-      {/* Safety Banner */}
-      <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 flex items-center gap-3 text-sm text-emerald-900 dark:text-emerald-200">
-        <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-        <div>
-          <span className="font-semibold">Manual Approval Permanently Enforced:</span> Scheduled
-          cron jobs and AI generation only create <code className="font-mono">PENDING_APPROVAL</code>{' '}
-          drafts. Outgoing emails are never sent without your explicit click.
+      {/* Mode Banner */}
+      {settings.autoSendEnabled ? (
+        <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-4 flex items-center gap-3 text-sm text-amber-900 dark:text-amber-200">
+          <ShieldCheck className="w-5 h-5 text-amber-600 shrink-0" />
+          <div>
+            <span className="font-semibold">Auto-Send Enabled:</span> Eligible job emails (and{' '}
+            <code className="font-mono">emails.json</code> drafts) will be sent automatically up to{' '}
+            <span className="font-semibold">{settings.maxDailyEmails}/day</span> with duplicate protection and PDF résumé attached.
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 flex items-center gap-3 text-sm text-emerald-900 dark:text-emerald-200">
+          <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+          <div>
+            <span className="font-semibold">Manual Approval Mode:</span> Scheduled cron jobs and AI
+            generation only create <code className="font-mono">PENDING_APPROVAL</code> drafts until
+            you explicitly click Approve &amp; Send.
+          </div>
+        </div>
+      )}
 
       {/* Gmail OAuth Card */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -189,6 +202,28 @@ export function SettingsPage() {
               }
             />
             <span className="font-medium">Agent Enabled</span>
+          </label>
+
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.autoSendEnabled)}
+              onChange={(e) =>
+                setSettings((s) => ({ ...s, autoSendEnabled: e.target.checked }))
+              }
+            />
+            <span className="font-medium">Auto-Send Job Emails</span>
+          </label>
+
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <input
+              type="checkbox"
+              checked={settings.indiaOnly !== false}
+              onChange={(e) =>
+                setSettings((s) => ({ ...s, indiaOnly: e.target.checked }))
+              }
+            />
+            <span className="font-medium">India / Open Remote Only</span>
           </label>
 
           <div>

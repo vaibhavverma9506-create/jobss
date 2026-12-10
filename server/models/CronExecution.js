@@ -21,6 +21,7 @@ const cronExecutionSchema = new mongoose.Schema(
     jobsDuplicate: { type: Number, default: 0 },
     jobsAnalyzed: { type: Number, default: 0 },
     draftsGenerated: { type: Number, default: 0 },
+    emailsAutoSent: { type: Number, default: 0 },
     manualRequiredCount: { type: Number, default: 0 },
     checkpoint: {
       lastProcessedStage: { type: String, default: 'init' },

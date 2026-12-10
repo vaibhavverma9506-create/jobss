@@ -77,6 +77,7 @@ router.post('/search', requireAuth, aiRateLimiter, async (req, res, next) => {
       triggerSource: 'manual',
       providerOverrides: services.providerOverrides || null,
       gemini: services.gemini,
+      mailSenderOverride: services.mailSenderOverride || null,
       maxJobsToAnalyze: 10
     });
     return res.json(result);

@@ -112,7 +112,15 @@ router.get('/failed', requireAuth, async (req, res, next) => {
 router.get('/contacts-summary', requireAuth, async (req, res, next) => {
   try {
     const services = req.app.locals.services || {};
-    const summary = await getContactListSummary(services.contactsFilePath);
+    const [summary, settings] = await Promise.all([
+      getContactListSummary(services.contactsFilePath),
+      AgentSettings.findOne({ singletonKey: 'default' }).lean()
+    ]);
+    const autoSendActive = Boolean(
+      typeof settings?.autoSendEnabled === 'boolean'
+        ? settings.autoSendEnabled
+        : env.autoSend && !env.requireApproval
+    );
     return res.json({
       totalInFile: summary.totalInFile,
       validCount: summary.validCount,
@@ -120,7 +128,8 @@ router.get('/contacts-summary', requireAuth, async (req, res, next) => {
       alreadyDraftedCount: summary.alreadyDraftedCount,
       remainingCount: summary.remainingCount,
       smtpConfigured: isSmtpConfigured(),
-      gmailConnected: Boolean(req.user?.gmailConnected)
+      gmailConnected: Boolean(req.user?.gmailConnected),
+      autoSendEnabled: autoSendActive
     });
   } catch (err) {
     next(err);
@@ -136,11 +145,13 @@ router.post('/generate-from-contacts', requireAuth, aiRateLimiter, async (req, r
 
     const result = await generateDraftsFromContacts({
       userId: req.user._id,
+      user: req.user,
       profile,
       settings,
       batchSize,
       roleTitle,
       gemini: services.gemini || geminiService,
+      mailSenderOverride: services.mailSenderOverride || null,
       filePath: services.contactsFilePath,
       delayMs: services.contactDelayMs ?? 350
     });

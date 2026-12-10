@@ -47,7 +47,9 @@ export function Layout() {
       const res = await apiRequest('/jobs/search', { method: 'POST' });
       const ex = res.execution || {};
       showToast(
-        `Search ${res.status}: ${ex.jobsNew || 0} new jobs, ${ex.draftsGenerated || 0} drafts pending approval.`,
+        ex.emailsAutoSent
+          ? `Search ${res.status}: ${ex.jobsNew || 0} new jobs, ${ex.draftsGenerated || 0} drafts (${ex.emailsAutoSent} auto-sent).`
+          : `Search ${res.status}: ${ex.jobsNew || 0} new jobs, ${ex.draftsGenerated || 0} drafts pending approval.`,
         'success'
       );
       window.dispatchEvent(new CustomEvent('careerpilot:refresh'));
@@ -99,7 +101,7 @@ export function Layout() {
       <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span>Manual approval enforced</span>
+          <span>Duplicate &amp; cap guards active</span>
         </div>
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
           <span className="truncate">{user?.email}</span>

@@ -2,6 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { AgentSettings, Profile } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
+import { isAutoSendEnabled } from '../services/emailWorkflowService.js';
 import { logActivity } from '../utils/logger.js';
 
 const router = express.Router();
@@ -36,6 +37,7 @@ const SettingsUpdateSchema = z.object({
     })
     .optional(),
   indiaOnly: z.boolean().optional(),
+  autoSendEnabled: z.boolean().nullable().optional(),
   careerPageUrls: z.array(z.string().url()).max(10).optional()
 });
 
@@ -54,12 +56,13 @@ router.get('/settings', requireAuth, async (_req, res, next) => {
       settings = (await AgentSettings.create({ singletonKey: 'default' })).toObject();
     }
     const profile = await Profile.findOne({}).lean();
+    const autoSend = isAutoSendEnabled(settings);
     return res.json({
       settings: {
         ...settings,
-        // Always communicate enforced backend safety invariant
-        requireApproval: true,
-        autoSend: false
+        autoSendEnabled: autoSend,
+        requireApproval: !autoSend,
+        autoSend
       },
       profile
     });
@@ -94,11 +97,13 @@ router.patch('/settings', requireAuth, async (req, res, next) => {
       message: 'Updated agent settings'
     });
 
+    const autoSend = isAutoSendEnabled(settings);
     return res.json({
       settings: {
         ...settings.toObject(),
-        requireApproval: true,
-        autoSend: false
+        autoSendEnabled: autoSend,
+        requireApproval: !autoSend,
+        autoSend
       }
     });
   } catch (err) {

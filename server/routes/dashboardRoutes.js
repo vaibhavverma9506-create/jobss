@@ -9,7 +9,7 @@ import {
   Job
 } from '../models/index.js';
 import { requireAuth } from '../middleware/auth.js';
-import { formatInTimezone, getDateKey, getStartOfDayInTimezone } from '../utils/timezone.js';
+import { formatInTimezone, getDateKey, getRecentDays } from '../utils/timezone.js';
 
 const router = express.Router();
 
@@ -17,8 +17,9 @@ router.get('/stats', requireAuth, async (req, res, next) => {
   try {
     const settings = await AgentSettings.findOne({ singletonKey: 'default' }).lean();
     const tz = settings?.timezone || 'Asia/Kolkata';
-    const startOfDay = getStartOfDayInTimezone(new Date(), tz);
-    const todayKey = getDateKey(new Date(), tz);
+    const days = getRecentDays(new Date(), tz, 7);
+    const { start: startOfDay, key: todayKey } = days.at(-1);
+    const chartStart = days[0].start;
     const minMatchScore = settings?.minMatchScore ?? 75;
 
     const [
@@ -58,22 +59,19 @@ router.get('/stats', requireAuth, async (req, res, next) => {
       Interview.countDocuments({ status: { $in: ['SCHEDULED', 'RESCHEDULED'] } }),
       APIUsage.findOne({ provider: 'gemini', dateKey: todayKey }).lean(),
       ActivityLog.find({}).sort({ createdAt: -1 }).limit(12).lean(),
-      Job.find({ discoveredAt: { $gte: new Date(Date.now() - 7 * 86400000) } })
-        .select('discoveredAt sourceProvider matchScore')
+      Job.find({ discoveredAt: { $gte: chartStart } })
+        .select('discoveredAt sourceProvider')
         .lean(),
       EmailDraft.find({
         status: { $in: ['SENT', 'REPLIED', 'INTERVIEW_SCHEDULED'] },
-        sentAt: { $gte: new Date(Date.now() - 7 * 86400000) }
+        sentAt: { $gte: chartStart }
       })
         .select('sentAt')
         .lean()
     ]);
 
-    // Build 7-day trend chart in Asia/Kolkata
     const daysMap = new Map();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000);
-      const key = getDateKey(d, tz);
+    for (const { key } of days) {
       daysMap.set(key, { date: key.slice(5), jobs: 0, emailsSent: 0 });
     }
     for (const j of allJobsForChart) {

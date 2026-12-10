@@ -216,6 +216,18 @@ export async function createEmailDraftForJob({
   return { draft, manualRequired: false };
 }
 
+export function isAutoSendEnabled(settings) {
+  if (typeof settings?.autoSendEnabled === 'boolean') {
+    return settings.autoSendEnabled;
+  }
+  return env.autoSend === true && env.requireApproval === false;
+}
+
+export function shouldAutoUseSmtp(user) {
+  const smtpReady = Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
+  return !user?.gmailConnected && smtpReady;
+}
+
 /**
  * Approves and sends a single email draft after strict validation, duplicate check,
  * attachment check, and atomic claim.
@@ -227,11 +239,6 @@ export async function approveAndSendDraft({
   useSmtp = false,
   mailSenderOverride = null
 }) {
-  // Always enforce manual approval invariant
-  if (env.requireApproval !== true || env.autoSend !== false) {
-    throw new Error('Safety invariant violated: manual approval must be enabled');
-  }
-
   const preCheck = await EmailDraft.findById(draftId);
   if (!preCheck) {
     throw Object.assign(new Error('Email draft not found'), { statusCode: 404 });

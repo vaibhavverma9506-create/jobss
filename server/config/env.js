@@ -66,9 +66,13 @@ export const env = {
   minMatchScore: Number(process.env.MIN_MATCH_SCORE) || 75,
   jobMaxAgeDays: Number(process.env.JOB_MAX_AGE_DAYS) || 7,
 
-  // Hardcoded safety invariant: manual approval is ALWAYS required.
-  requireApproval: true,
-  autoSend: false,
+  // Configurable approval vs auto-send (defaults to manual approval unless explicitly configured)
+  get requireApproval() {
+    return process.env.REQUIRE_APPROVAL !== 'false';
+  },
+  get autoSend() {
+    return process.env.AUTO_SEND === 'true';
+  },
 
   timezone: process.env.TIMEZONE || 'Asia/Kolkata'
 };

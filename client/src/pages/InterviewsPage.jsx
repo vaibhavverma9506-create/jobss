@@ -39,7 +39,10 @@ export function InterviewsPage() {
   const handleAddInterview = async (e) => {
     e.preventDefault();
     try {
-      await apiRequest('/interviews', { method: 'POST', body: form });
+      await apiRequest('/interviews', {
+        method: 'POST',
+        body: { ...form, scheduledAt: form.scheduledAt ? form.scheduledAt + '+05:30' : null }
+      });
       showToast('Interview added', 'success');
       setModalOpen(false);
       setForm({
@@ -213,7 +216,7 @@ export function InterviewsPage() {
               />
             </div>
             <div>
-              <label className="block font-medium mb-1">Date & Time</label>
+              <label className="block font-medium mb-1">Date & Time (IST)</label>
               <input
                 type="datetime-local"
                 value={form.scheduledAt}
