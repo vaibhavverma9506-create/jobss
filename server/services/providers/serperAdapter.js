@@ -2,6 +2,27 @@ import { env } from '../../config/env.js';
 import { recordApiUsage } from '../../utils/logger.js';
 import { extractPublishedEmail, normalizeJobRecord } from './normalizer.js';
 
+function parseSerperTitleAndCompany(rawTitle, link) {
+  const title = String(rawTitle || '').trim();
+  const atMatch = title.match(/^(.+?)\s+at\s+([^|-–—]+)/i);
+  if (atMatch) {
+    return {
+      roleTitle: atMatch[1].trim().slice(0, 120),
+      companyName: atMatch[2].replace(/,\s*(India|Pune|Noida|Bengaluru|Delhi).*$/i, '').trim().slice(0, 80)
+    };
+  }
+  const parts = title.split(/\s[-|–—]\s/);
+  const roleTitle = (parts[0] || title).trim().slice(0, 120);
+  let companyCandidate = (parts[1] || '').trim();
+  if (!companyCandidate || /^(google|linkedin|indeed|internshala|glassdoor|india|naukri)$/i.test(companyCandidate)) {
+    companyCandidate = new URL(link).hostname.replace(/^www\./, '');
+  }
+  return {
+    roleTitle,
+    companyName: companyCandidate.slice(0, 80)
+  };
+}
+
 /**
  * Queries Google Search index legally via Serper.dev API (2,500 free queries/month)
  * across Internshala, Indeed India, LinkedIn Jobs, Glassdoor India, and public HR email posts.
@@ -18,7 +39,7 @@ export async function fetchSerperIndiaJobs({ roles = [], locations = [] }) {
 
   const queries = [
     `(${primaryRole} OR "Full Stack Developer Intern" OR "SDE Intern") ${primaryLoc} (site:internshala.com OR site:in.indeed.com OR site:linkedin.com/jobs OR site:glassdoor.co.in)`,
-    `"Software Engineer Intern" OR "Full Stack Intern" India ("@" OR "send resume" OR "hr@") -site:youtube.com`
+    `("Software Engineer Intern" OR "Full Stack Intern" OR "React Developer Intern" OR "Node.js Intern") India ("hr@" OR "careers@" OR "jobs@" OR "apply@") -site:youtube.com`
   ];
 
   const collected = [];
@@ -55,15 +76,13 @@ export async function fetchSerperIndiaJobs({ roles = [], locations = [] }) {
         const link = item.link || '';
         if (!link) continue;
 
-        const parts = title.split(/\s[-|–—]\s/);
-        const roleTitle = (parts[0] || title).trim().slice(0, 120);
-        const companyGuess = (parts[1] || new URL(link).hostname.replace(/^www\./, ''))
-          .trim()
-          .slice(0, 80);
+        // Skip generic job-count roundup pages (e.g., "281 full stack developer jobs")
+        if (/^\d+\s+.*(jobs|vacancies|openings)/i.test(title)) continue;
 
+        const { roleTitle, companyName } = parseSerperTitleAndCompany(title, link);
         const publishedEmail = extractPublishedEmail(`${title} ${snippet}`);
         const norm = normalizeJobRecord({
-          companyName: companyGuess,
+          companyName,
           title: roleTitle,
           description: `${title}\n${snippet}`,
           location: 'India',

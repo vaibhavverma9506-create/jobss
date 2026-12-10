@@ -115,7 +115,7 @@ export function isIndiaEligibleJob(job) {
   }
 
   const nonIndiaPattern =
-    /\b(berlin|hamburg|munich|frankfurt|germany|deutschland|france|paris|lyon|london|manchester|united kingdom|uk|england|scotland|ireland|dublin|united states|usa|us only|u\.s\.|new york|san francisco|seattle|austin|boston|chicago|california|texas|canada|toronto|vancouver|montreal|romania|bucharest|poland|warsaw|krakow|spain|madrid|barcelona|netherlands|amsterdam|europe|eu only|emea|latam|south america|north america|americas|australia|sydney|melbourne|brazil|mexico|japan|tokyo|china|beijing|shanghai|singapore|malaysia|philippines|indonesia|vietnam|uae|dubai|israel|tel aviv|italy|milan|sweden|stockholm|switzerland|zurich|norway|denmark|finland|austria|vienna|belgium|portugal|lisbon|czech|prague|hungary|ukraine|russia|armenia|yerevan|south africa|nigeria|kenya|egypt)\b/i;
+    /\b(berlin|hamburg|munich|frankfurt|germany|deutschland|france|paris|lyon|london|manchester|united kingdom|uk|england|scotland|ireland|dublin|united states|usa|us only|u\.s\.|new york|san francisco|seattle|austin|boston|chicago|california|texas|canada|toronto|vancouver|montreal|romania|bucharest|poland|warsaw|krakow|spain|madrid|barcelona|netherlands|amsterdam|europe|eu only|emea|latam|south america|north america|americas|australia|sydney|melbourne|new zealand|auckland|brazil|mexico|japan|tokyo|china|beijing|shanghai|singapore|malaysia|philippines|indonesia|vietnam|thailand|bangkok|korea|seoul|taiwan|uae|dubai|saudi|middle east|israel|tel aviv|italy|milan|sweden|stockholm|switzerland|zurich|norway|denmark|finland|austria|vienna|belgium|portugal|lisbon|czech|prague|hungary|ukraine|russia|armenia|yerevan|south africa|nigeria|kenya|egypt)\b/i;
 
   if (nonIndiaPattern.test(loc)) {
     return false;
