@@ -25,7 +25,7 @@ const resumeSchema = new mongoose.Schema(
     fileSize: { type: Number, required: true },
     storageProvider: {
       type: String,
-      enum: ['vercel_blob', 'mongodb_buffer'],
+      enum: ['cloudinary', 'vercel_blob', 'mongodb_buffer'],
       default: 'mongodb_buffer'
     },
     storageUrl: { type: String, default: '' },

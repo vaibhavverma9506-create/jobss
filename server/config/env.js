@@ -50,6 +50,10 @@ export const env = {
 
   privateStorageToken:
     process.env.BLOB_READ_WRITE_TOKEN || process.env.PRIVATE_STORAGE_TOKEN || '',
+  cloudinaryUrl: process.env.CLOUDINARY_URL || '',
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
 
   jobSearchInterval: Number(process.env.JOB_SEARCH_INTERVAL) || 30,
   maxDailyEmails: Number(process.env.MAX_DAILY_EMAILS) || 20,

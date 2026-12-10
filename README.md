@@ -113,8 +113,9 @@ A private, production-ready, Vercel-compatible full-stack AI agent built for **V
 6. Note: Free Gmail accounts have daily sending limits (typically ~500 emails/day for standard Gmail, lower for new accounts). Keep `MAX_DAILY_EMAILS=20` or similar conservative value.
 
 ### 4. Private Résumé Storage on Vercel
-- **Option A (Recommended):** Create a Vercel Blob store in your Vercel project dashboard and copy `BLOB_READ_WRITE_TOKEN` (or `PRIVATE_STORAGE_TOKEN`).
-- **Option B (Zero extra setup):** Leave `BLOB_READ_WRITE_TOKEN` blank; CareerPilot AI automatically stores PDFs (up to 5 MB) inside MongoDB (`Resume.fileBuffer`) so uploads persist across serverless cold starts.
+- **Option A (Cloudinary — Free Tier, Private):** Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` (or `CLOUDINARY_URL`). PDFs are uploaded as `resource_type: 'raw'`, `type: 'private'` and downloaded using short-lived signed URLs (`private_download_url`).
+- **Option B (Vercel Blob):** Create a Vercel Blob store in your Vercel project dashboard and copy `BLOB_READ_WRITE_TOKEN` (or `PRIVATE_STORAGE_TOKEN`).
+- **Option C (Zero extra setup):** Leave Cloudinary and Blob tokens blank; CareerPilot AI automatically stores PDFs (up to 5 MB) inside MongoDB (`Resume.fileBuffer`) so uploads persist across serverless cold starts.
 
 ### 5. Cron-job.org (30-Minute Online Scheduler)
 1. Create a free account on [cron-job.org](https://cron-job.org).
