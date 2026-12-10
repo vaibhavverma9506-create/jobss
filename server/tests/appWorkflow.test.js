@@ -603,10 +603,13 @@ test('Gemini AI job search filters, ranks real board jobs, and saves deduplicate
   const { app, sentCalls } = await setupContext();
   const { agent } = await loginAgent(app);
 
-  // Verify India-only filter accepts India cities/Remote India and rejects Berlin/London/USA/Malaysia
+  // Verify India-only / open-Remote filter
   assert.equal(isIndiaEligibleJob({ location: 'Noida', description: 'Hybrid role' }), true);
   assert.equal(isIndiaEligibleJob({ location: 'Bengaluru', description: 'Onsite' }), true);
-  assert.equal(isIndiaEligibleJob({ location: 'Remote', description: 'Open to India (IST)' }), true);
+  assert.equal(isIndiaEligibleJob({ location: 'Worldwide', description: 'Remote full stack' }), true);
+  assert.equal(isIndiaEligibleJob({ location: 'Remote', workMode: 'Remote', description: 'Async team' }), true);
+  assert.equal(isIndiaEligibleJob({ location: 'Remote', description: 'US citizens only' }), false);
+  assert.equal(isIndiaEligibleJob({ location: 'Remote - USA', description: 'Backend' }), false);
   assert.equal(isIndiaEligibleJob({ location: 'Berlin, Germany', description: 'Backend' }), false);
   assert.equal(isIndiaEligibleJob({ location: 'London (GB)', description: 'Python' }), false);
   assert.equal(isIndiaEligibleJob({ location: 'Malaysia', description: 'DevOps' }), false);

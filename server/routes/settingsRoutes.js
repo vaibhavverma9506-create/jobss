@@ -29,6 +29,8 @@ const SettingsUpdateSchema = z.object({
       jobicy: z.boolean().optional(),
       remoteok: z.boolean().optional(),
       indiaBoards: z.boolean().optional(),
+      hnHiring: z.boolean().optional(),
+      serperSearch: z.boolean().optional(),
       careerPages: z.boolean().optional(),
       geminiGrounding: z.boolean().optional()
     })

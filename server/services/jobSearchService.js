@@ -10,6 +10,8 @@ import {
   fetchRemotiveJobs
 } from './providers/publicBoardsAdapter.js';
 import { fetchIndiaTechBoardJobs } from './providers/indiaTechBoardsAdapter.js';
+import { fetchHnHiringJobs } from './providers/hnHiringAdapter.js';
+import { fetchSerperIndiaJobs } from './providers/serperAdapter.js';
 import { fetchCareerPageJobs } from './providers/careerPageAdapter.js';
 import { fetchGeminiGroundedJobs } from './providers/geminiGroundingAdapter.js';
 import { isIndiaEligibleJob, isWithinMaxAge } from './providers/normalizer.js';
@@ -46,6 +48,12 @@ async function collectFromEnabledProviders({
   } else {
     if (enabled.indiaBoards !== false) {
       runAdapter('india_boards', () => fetchIndiaTechBoardJobs({ roles }));
+    }
+    if (enabled.hnHiring !== false) {
+      runAdapter('hn_hiring', () => fetchHnHiringJobs());
+    }
+    if (enabled.serperSearch !== false) {
+      runAdapter('serper_search', () => fetchSerperIndiaJobs({ roles, locations }));
     }
     if (enabled.jooble !== false) {
       runAdapter('jooble', () => fetchJoobleJobs({ roles, locations }));

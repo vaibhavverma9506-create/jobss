@@ -108,22 +108,32 @@ export function isIndiaEligibleJob(job) {
   const desc = String(job.description || '').toLowerCase();
 
   const indiaPattern =
-    /\b(india|remote india|noida|gurugram|gurgaon|delhi|new delhi|ncr|bengaluru|bangalore|hyderabad|pune|lucknow|indore|mumbai|chennai|kolkata|jaipur|ahmedabad|chandigarh|kochi|bhopal|surat|nagpur|coimbatore|thiruvananthapuram|trivandrum|guwahati|bhubaneswar|mohali|faridabad|ghaziabad)\b/i;
+    /\b(india|remote india|noida|gurugram|gurgaon|delhi|new delhi|ncr|bengaluru|bangalore|hyderabad|pune|lucknow|indore|mumbai|chennai|kolkata|jaipur|ahmedabad|chandigarh|kochi|bhopal|surat|nagpur|coimbatore|thiruvananthapuram|trivandrum|guwahati|bhubaneswar|mohali|faridabad|ghaziabad|zirakpur)\b/i;
 
   if (indiaPattern.test(loc)) {
     return true;
   }
 
   const nonIndiaPattern =
-    /\b(berlin|hamburg|munich|frankfurt|germany|deutschland|france|paris|lyon|london|manchester|united kingdom|uk|england|scotland|ireland|dublin|united states|usa|us only|u\.s\.|new york|san francisco|seattle|austin|boston|chicago|california|texas|canada|toronto|vancouver|montreal|romania|bucharest|poland|warsaw|krakow|spain|madrid|barcelona|netherlands|amsterdam|europe|eu only|emea|latam|south america|north america|americas|australia|sydney|melbourne|brazil|mexico|japan|tokyo|china|beijing|shanghai|singapore|malaysia|philippines|indonesia|vietnam|uae|dubai|israel|tel aviv|italy|milan|sweden|stockholm|switzerland|zurich|norway|denmark|finland|austria|vienna|belgium|portugal|lisbon|czech|prague|hungary|ukraine|russia|south africa|nigeria|kenya|egypt)\b/i;
+    /\b(berlin|hamburg|munich|frankfurt|germany|deutschland|france|paris|lyon|london|manchester|united kingdom|uk|england|scotland|ireland|dublin|united states|usa|us only|u\.s\.|new york|san francisco|seattle|austin|boston|chicago|california|texas|canada|toronto|vancouver|montreal|romania|bucharest|poland|warsaw|krakow|spain|madrid|barcelona|netherlands|amsterdam|europe|eu only|emea|latam|south america|north america|americas|australia|sydney|melbourne|brazil|mexico|japan|tokyo|china|beijing|shanghai|singapore|malaysia|philippines|indonesia|vietnam|uae|dubai|israel|tel aviv|italy|milan|sweden|stockholm|switzerland|zurich|norway|denmark|finland|austria|vienna|belgium|portugal|lisbon|czech|prague|hungary|ukraine|russia|armenia|yerevan|south africa|nigeria|kenya|egypt)\b/i;
 
   if (nonIndiaPattern.test(loc)) {
     return false;
   }
 
-  // Only allow Remote/Worldwide if description explicitly includes India or India timezones (IST)
-  if (/\b(remote|worldwide|anywhere|global|apac)\b/i.test(loc)) {
-    return /\b(india|ist|utc\+5:30|asia\/kolkata)\b/i.test(desc);
+  const restrictedDescPattern =
+    /\b(us citizens? only|authorized to work in the (us|u\.s\.|united states)|must (reside|be located) in (the )?(us|usa|uk|canada|europe|eu)|us eastern|est\/pst only|no remote or hybrid|on site in [a-z]+ only)\b/i;
+
+  if (restrictedDescPattern.test(desc)) {
+    return false;
+  }
+
+  // Allow Remote / Worldwide / Anywhere / Global / APAC jobs when not geo-restricted outside India
+  if (
+    /\b(remote|worldwide|anywhere|global|apac)\b/i.test(loc) ||
+    job.workMode === 'Remote'
+  ) {
+    return true;
   }
 
   return false;

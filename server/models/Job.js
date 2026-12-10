@@ -33,6 +33,8 @@ const jobSchema = new mongoose.Schema(
         'jobicy',
         'remoteok',
         'india_boards',
+        'hn_hiring',
+        'serper_search',
         'career_page',
         'gemini_grounding',
         'manual'

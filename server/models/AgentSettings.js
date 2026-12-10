@@ -60,6 +60,8 @@ const agentSettingsSchema = new mongoose.Schema(
       jobicy: { type: Boolean, default: true },
       remoteok: { type: Boolean, default: true },
       indiaBoards: { type: Boolean, default: true },
+      hnHiring: { type: Boolean, default: true },
+      serperSearch: { type: Boolean, default: true },
       careerPages: { type: Boolean, default: false },
       geminiGrounding: { type: Boolean, default: true }
     },

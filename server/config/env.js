@@ -32,6 +32,7 @@ export const env = {
   joobleApiKey: process.env.JOOBLE_API_KEY || '',
   adzunaAppId: process.env.ADZUNA_APP_ID || '',
   adzunaAppKey: process.env.ADZUNA_APP_KEY || '',
+  serperApiKey: process.env.SERPER_API_KEY || '',
 
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',

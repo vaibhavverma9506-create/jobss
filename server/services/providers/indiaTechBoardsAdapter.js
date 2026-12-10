@@ -3,17 +3,20 @@ import { matchesTargetRoleOrTech, normalizeJobRecord } from './normalizer.js';
 
 const GREENHOUSE_INDIA_BOARDS = [
   { company: 'Razorpay', slug: 'razorpaysoftwareprivatelimited', website: 'https://razorpay.com' },
-  { company: 'Groww', slug: 'groww', website: 'https://groww.in' }
+  { company: 'Groww', slug: 'groww', website: 'https://groww.in' },
+  { company: 'Coinbase', slug: 'coinbase', website: 'https://www.coinbase.com' }
 ];
 
 const LEVER_INDIA_BOARDS = [
   { company: 'CRED', slug: 'cred', website: 'https://cred.club' },
-  { company: 'Meesho', slug: 'meesho', website: 'https://www.meesho.com' }
+  { company: 'Meesho', slug: 'meesho', website: 'https://www.meesho.com' },
+  { company: 'Paytm', slug: 'paytm', website: 'https://paytm.com' },
+  { company: 'Zeta', slug: 'zeta', website: 'https://www.zeta.tech' }
 ];
 
 /**
  * Fetches live software engineering & internship postings from official public
- * Greenhouse and Lever JSON APIs of Indian tech companies.
+ * Greenhouse and Lever JSON APIs of Indian & India-hiring tech companies.
  */
 export async function fetchIndiaTechBoardJobs({ roles = [] }) {
   const collected = [];
@@ -82,7 +85,12 @@ export async function fetchIndiaTechBoardJobs({ roles = [] }) {
           title: item.text,
           description: item.descriptionPlain || item.description || item.text,
           location: loc,
-          workMode: item.workplaceType === 'remote' ? 'Remote' : item.workplaceType === 'hybrid' ? 'Hybrid' : 'Onsite',
+          workMode:
+            item.workplaceType === 'remote'
+              ? 'Remote'
+              : item.workplaceType === 'hybrid'
+                ? 'Hybrid'
+                : 'Onsite',
           postedAt: item.createdAt ? new Date(item.createdAt) : null,
           applyUrl: item.hostedUrl || item.applyUrl,
           sourceUrl: item.hostedUrl,
@@ -99,7 +107,7 @@ export async function fetchIndiaTechBoardJobs({ roles = [] }) {
   }
 
   return {
-    jobs: collected.slice(0, 25),
+    jobs: collected.slice(0, 30),
     ...(errors.length ? { error: errors.join('; ') } : {})
   };
 }

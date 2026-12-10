@@ -14,6 +14,8 @@ const apiUsageSchema = new mongoose.Schema(
         'jobicy',
         'remoteok',
         'india_boards',
+        'hn_hiring',
+        'serper_search',
         'gmail',
         'career_page'
       ],
