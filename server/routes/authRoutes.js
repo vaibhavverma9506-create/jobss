@@ -19,11 +19,21 @@ const ChangePasswordSchema = z.object({
   newPassword: z.string().min(8).max(128)
 });
 
+function isCrossOriginProd() {
+  if (!env.isProd) return false;
+  try {
+    return new URL(env.frontendUrl).origin !== new URL(env.backendUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 function getCookieOptions() {
+  const crossOrigin = isCrossOriginProd();
   return {
     httpOnly: true,
     secure: env.isProd,
-    sameSite: 'lax',
+    sameSite: crossOrigin ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/'
   };
@@ -86,7 +96,8 @@ router.post('/login', authRateLimiter, async (req, res, next) => {
 });
 
 router.post('/logout', (_req, res) => {
-  res.clearCookie(AUTH_COOKIE_NAME, { path: '/' });
+  const { maxAge: _maxAge, ...clearOpts } = getCookieOptions();
+  res.clearCookie(AUTH_COOKIE_NAME, clearOpts);
   return res.json({ ok: true });
 });
 
